@@ -1,3 +1,4 @@
+import './polyfills.js'; // per primo: completa i browser meno recenti prima di tutto il resto
 // Vitralia Web Studio: un solo mondo, una sola camera, un solo viaggio.
 import * as THREE from 'three';
 import { EffectComposer } from './vendor/jsm/postprocessing/EffectComposer.js';
