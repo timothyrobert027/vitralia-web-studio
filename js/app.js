@@ -87,7 +87,7 @@ if (live) {
 }
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
 for (const [k, p] of Object.entries(cfg.packages)) { p.name = tr('packages', k, 'name', p.name); p.desc = tr('packages', k, 'desc', p.desc); p.priceLabel = p.price == null ? t('onRequest') : `${p.from ? t('from') + ' ' : ''}CHF ${fmt(p.price)}`; }
-const deposit = (p) => (p.price == null ? null : Math.round((p.price * cfg.depositPercent) / 100));
+const deposit = (p) => (p.price == null ? null : p.deposit != null ? p.deposit : Math.round((p.price * cfg.depositPercent) / 100)); // acconto fisso e basso: è una prenotazione, non un acquisto
 const dfmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 const date = (s) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? dfmt.format(new Date(s + 'T12:00:00')) : s || '—');
 
@@ -457,19 +457,38 @@ function chooseSeat(s) {
 
 // 6 - la carta d'imbarco
 function passOn() {
+  say(null);
   const { dept: k, slot } = store.ctx, p = cfg.packages[k];
   $('#fDept').textContent = p.name; $('#fSlot').textContent = slot.id;
   $('#fStart').textContent = date(slot.start); $('#fOnline').textContent = date(slot.online);
   $('#fPrice').textContent = p.priceLabel;
-  const dep = deposit(p); $('#fDeposit').textContent = dep == null ? '—' : `${p.from ? 'Da ' : ''}CHF ${fmt(dep)}`;
+  const dep = deposit(p); $('#fDeposit').textContent = dep == null ? '—' : `CHF ${fmt(dep)}`;
+  // il sito è già "suo": il nome della sua attività in testa alla carta
+  const biz = (store.ctx.request?.business || '').trim();
+  $('#passHead').textContent = biz ? t('passHead', { n: biz }) : t('passHeadAnon');
+  // l'acconto in grande, il resto come informazione secondaria
+  $('#depHero').hidden = dep == null;
+  if (dep != null) { $('#depBig').textContent = t('lockFor', { d: fmt(dep) }); $('#depRest').textContent = t('rest', { r: fmt(p.price - dep) }); }
+  // scarsità solo se vera: postazioni libere rimaste in questo reparto (in demo resta l'etichetta dei dati dimostrativi)
+  const freeN = (slots[k] || []).filter((x) => x.status === 'free').length;
+  $('#scarce').hidden = !(freeN > 0 && freeN <= 3 && p.price != null);
+  $('#scarce').textContent = (freeN === 1 ? t('lastSeat') : t('lastSeats', { n: freeN })) + (slotsAreDemo ? ' ' + t('demoData') : '');
+  // prove di fiducia: solo dati reali dalla configurazione
+  const tr_ = cfg.trust || {}, proof = $('#proof'), parts = [];
+  if (tr_.clientsCount) parts.push(`<p class="clients">${t('clients', { n: tr_.clientsCount })}</p>`);
+  for (const q of (tr_.testimonials || []).slice(0, 2)) parts.push(`<blockquote>“${String(q.text).replace(/</g, '&lt;')}”<cite>${String(q.author || '').replace(/</g, '&lt;')}${q.business ? ' · ' + String(q.business).replace(/</g, '&lt;') : ''}</cite></blockquote>`);
+  if (tr_.guarantee) parts.push(`<p class="guar">${String(tr_.guarantee).replace(/</g, '&lt;')}</p>`);
+  proof.innerHTML = parts.join(''); proof.hidden = !parts.length;
   $('#demoNote').hidden = !slotsAreDemo;
   const req = store.ctx.request, fl = req?.features?.map((id) => { const f = cfg.features.find((x) => x.id === id); return f && tr('features', id, 'label', f.label); }).filter(Boolean) || [];
   $('#fFeat').hidden = !fl.length; $('#fFeat').textContent = fl.length ? t('yourSiteList', { l: fl.join(' · ') }) : '';
   $('#passShot').src = siteScreen(DEPTS[k].color.getStyle(), t('yourSite')).image.toDataURL();
   const go = $('#go');
-  go.querySelector('.t span').textContent = p.price == null ? t('meet') : t('go');
-  go.querySelector('small').textContent = p.price == null ? t('meetSub') : t('goSub');
-  const up = $('#upgrade'); up.textContent = k === 'start' || k === 'business' ? t('toPremium') : t('changeDept');
+  go.querySelector('.t span').textContent = p.price == null ? t('meet') : t('goLock', { d: fmt(dep) });
+  go.querySelector('small').textContent = p.price == null ? t('meetSub') : t('goLockSub');
+  // l'upgrade si presenta come differenza, non come prezzo pieno
+  const up = $('#upgrade'), prem = cfg.packages.premium;
+  up.textContent = (k === 'start' || k === 'business') && p.price != null ? t('toPremiumDiff', { d: fmt(prem.price - p.price) }) : t('changeDept');
   ui.pass.hidden = false; requestAnimationFrame(() => { fitPass(); passSlab.visible = true; ui.pass.classList.add('on'); go.focus({ preventScroll: true }); });
 }
 function passOff() { ui.pass.classList.remove('on'); ui.pass.hidden = true; passSlab.visible = false; }
@@ -480,6 +499,7 @@ $('#upgrade').addEventListener('click', () => { const k = store.ctx.dept; openDe
 $('#go').addEventListener('click', () => {
   if (!store.go('PAYMENT')) return;
   const { dept: k } = store.ctx, p = cfg.packages[k], dep = deposit(p);
+  if (live && p.price != null) { checkout(true); return; } // meno passaggi = più pagamenti: si va dritti alla pagina sicura di Stripe
   const payGo = $('#payGo');
   if (p.price == null) {
     $('#payT').textContent = t('customTitle');
@@ -498,7 +518,7 @@ $('#go').addEventListener('click', () => {
     $('#payFine').textContent = t('demoFine');
   } else {
     $('#payT').textContent = t('liveTitle');
-    $('#payTxt').textContent = t('liveTxt', { p: cfg.depositPercent });
+    $('#payTxt').textContent = t('liveTxt2');
     $('#payAmt').textContent = `CHF ${fmt(dep)}`;
     payGo.hidden = false; payGo.querySelector('span').textContent = t('payBtn');
     payGo.onclick = checkout; $('#payFine').textContent = t('payFine');
@@ -511,14 +531,15 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (!ui.pay.hidden) $('#payBack').click(); else if (store.state === 'WORKSTATION_SELECTION') backToLobby(); }
   if (store.state === 'INTRO' && ['ArrowDown', ' ', 'Enter', 'PageDown'].includes(e.key) && document.activeElement === document.body) enter();
 });
-async function checkout() {
-  const btn = $('#payGo'); btn.disabled = true; $('#payFine').textContent = t('checking');
+async function checkout(direct) {
+  const btn = direct ? $('#go') : $('#payGo'), note = (m) => (direct ? say(m, 5000) : ($('#payFine').textContent = m));
+  btn.disabled = true; note(t('checking'));
   try {
     const r = await fetch(`${cfg.api}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dept: store.ctx.dept, slotId: store.ctx.slot.id, features: store.ctx.request?.features || [], sector: store.ctx.request?.sector || '' }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.url) throw new Error(j.error || t('payUnavailable'));
     location.href = j.url; // pagina Stripe; il ritorno porta ?session_id=…
-  } catch (err) { $('#payFine').textContent = err.message; btn.disabled = false; }
+  } catch (err) { note(err.message); btn.disabled = false; if (direct) store.go('BOARDING_PASS'); }
 }
 
 // 8 - lancio e orbita

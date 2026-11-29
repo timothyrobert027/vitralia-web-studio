@@ -49,6 +49,16 @@ Il passaggio a `LAUNCH` viene rifiutato se il pagamento non è confermato. L'uni
 - Una riserva scaduta (sessione Stripe scaduta) libera la postazione.
 - Un eventuale doppio pagamento viene salvato in `conflict/…` e va gestito a mano con un rimborso.
 
+## Conversione (leve oneste)
+
+- **Acconto fisso e basso** (`packages.*.deposit`: CHF 190 / 290 / 490), presentato come "blocca la tua postazione". Il server lo calcola dalla configurazione.
+- **La carta d'imbarco è "già sua":** nome dell'attività, funzionalità scelte, data online.
+- **Upgrade mostrato come differenza** ("+CHF 1'200").
+- **Scarsità** solo se vera: "ultime N postazioni" dai dati reali delle postazioni.
+- **Pagamento reale in un clic:** dritto alla pagina Stripe, con carta, TWINT e Apple Pay se attivi in Stripe.
+- **In orbita, subito dopo il lancio,** la scelta principale è prenotare; il modulo di contatto è la seconda scelta.
+- **Prove di fiducia** (`trust` in `config.json`): recensioni, numero di clienti e garanzia compaiono **solo se compilate con dati veri**. Niente timer o scarsità inventati: oltre a essere vietati dalla LCSl, fanno perdere fiducia proprio al momento del pagamento.
+
 ## Lingue
 
 Il sito è in italiano, francese, tedesco e spagnolo (`js/i18n.js`). La lingua:

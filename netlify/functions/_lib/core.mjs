@@ -9,7 +9,7 @@ export const HOLD_MIN = 30; // minuti di riserva temporanea durante il pagamento
 
 export const store = () => getStore({ name: 'vitralia-bookings', consistency: 'strong' });
 export const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-export const depositOf = (pkg) => Math.round((pkg.price * catalog.depositPercent) / 100);
+export const depositOf = (pkg) => (pkg.deposit != null ? pkg.deposit : Math.round((pkg.price * catalog.depositPercent) / 100)); // acconto fisso se indicato
 
 export function findSlot(dept, slotId) {
   const list = catalog.slots?.[dept] || [];

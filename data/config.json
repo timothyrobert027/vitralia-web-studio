@@ -3,26 +3,36 @@
   "mode": "demo",
   "api": "/.netlify/functions",
   "currency": "CHF",
+  "_depositNote": "Acconto fisso per pacchetto (packages.*.deposit). depositPercent resta solo come ripiego per i pacchetti senza 'deposit'.",
   "depositPercent": 40,
   "contactEmail": "",
+  "_trustNote": "Prove di fiducia: compaiono solo se compilate con dati VERI. testimonials: [{\"text\":\"…\",\"author\":\"…\",\"business\":\"…\"}], clientsCount: numero reale di clienti, guarantee: testo della garanzia (es. condizioni di rimborso dell'acconto) solo se la offri davvero.",
+  "trust": {
+    "testimonials": [],
+    "clientsCount": null,
+    "guarantee": ""
+  },
   "packages": {
     "start": {
       "name": "Start",
       "price": 890,
       "from": false,
-      "desc": "Sito con una lingua a scelta"
+      "desc": "Sito con una lingua a scelta",
+      "deposit": 190
     },
     "business": {
       "name": "Business",
       "price": 1290,
       "from": false,
-      "desc": "Per aziende che vogliono crescere"
+      "desc": "Per aziende che vogliono crescere",
+      "deposit": 290
     },
     "premium": {
       "name": "Premium",
       "price": 2490,
       "from": true,
-      "desc": "Lingue illimitate"
+      "desc": "Lingue illimitate",
+      "deposit": 490
     },
     "custom": {
       "name": "Su misura",

@@ -41,6 +41,7 @@
 
 <section id="pass" aria-label="Carta d'imbarco" hidden>
   <div class="pass-top"><span class="pass-brand"><svg viewBox="0 0 1700 1900" width="26" height="29" aria-hidden="true"><path d="M65 278H497L845 1180L1193 278H1625L1029 1822H662Z" fill="url(#lg)"/></svg><span>VITRALIA<small>WEB STUDIO</small></span></span><span class="pass-kind"><span data-i18n="boardingPass">CARTA D'IMBARCO</span> <svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l7 2 2 7z"/><path d="M10 13l11-9"/></svg></span></div>
+  <p class="pass-head" id="passHead"></p>
   <div class="route"><div><b>OFF</b><small data-i18n="offSub">Il tuo business oggi</small></div><i><span></span><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l7 2 2 7z"/><path d="M10 13l11-9"/></svg></i><div class="r"><b class="to">TOP</b><small data-i18n="topSub">Online, trovato, scelto</small></div></div>
   <div class="pass-body">
     <dl class="fields">
@@ -54,12 +55,15 @@
     <figure class="laptop" aria-hidden="true"><div class="lid"><img id="passShot" alt=""></div><div class="kb"></div></figure>
   </div>
   <p class="feat-note" id="fFeat" hidden></p>
+  <div class="dep-hero" id="depHero"><div><b id="depBig"></b><small id="depRest"></small></div><p class="scarce" id="scarce" hidden></p></div>
   <p class="demo-note" id="demoNote" hidden data-i18n="demoNote">Postazioni e date dimostrative.</p>
   <div class="acts">
     <button class="btn" id="go" type="button"><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l7 2 2 7z"/><path d="M10 13l11-9"/></svg><span class="t"><span>Prendi il volo</span><small>Paga l'acconto e avvia il tuo progetto</small></span></button>
     <button class="pill" id="upgrade" type="button"></button>
     <button class="pill" id="change" type="button" data-i18n="changeChoice">Cambia scelta</button>
   </div>
+  <p class="trust" id="trust"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="secure">Pagamento sicuro con Stripe</span> · <span data-i18n="methods">Carta · TWINT · Apple Pay</span></p>
+  <div class="proof" id="proof" hidden></div>
 </section>
 
 <div class="ov" id="pay" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="payT">

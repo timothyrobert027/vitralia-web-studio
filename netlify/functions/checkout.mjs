@@ -26,7 +26,7 @@ export default async (req) => {
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': catalog.currency.toLowerCase(),
       'line_items[0][price_data][unit_amount]': String(dep * 100),
-      'line_items[0][price_data][product_data][name]': `Acconto ${catalog.depositPercent}% · ${pkg.name} · postazione ${slotId}`,
+      'line_items[0][price_data][product_data][name]': `Acconto · ${pkg.name} · postazione ${slotId}`,
       'metadata[dept]': dept, 'metadata[slotId]': slotId, 'metadata[features]': features, 'metadata[sector]': sector,
       'payment_intent_data[metadata][dept]': dept, 'payment_intent_data[metadata][slotId]': slotId,
       expires_at: String(Math.floor(expires / 1000)),

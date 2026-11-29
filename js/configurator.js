@@ -71,11 +71,13 @@ export function configurator(opts) {
     const price = p.price == null ? t('onRequest') : `${p.from ? t('from') + ' ' : ''}CHF ${opts.fmt(p.price)}`;
     return `<div class="rec${compact ? ' compact' : ''}" data-rec="${rec}"><div><small>${t('recommended')}</small><b>${esc(pname(rec))} <span>${esc(price)}</span></b>
       ${!compact ? `<small class="why">${rec === 'start' ? t('allIncluded') : esc(t('forList', { l: needs(rec).join(', ') }))}</small>` : ''}
+      ${p.price != null ? `<small class="dep">${esc(t('depositLine', { d: opts.fmt(p.deposit ?? Math.round(p.price * cfg.depositPercent / 100)) }))}</small>` : ''}
       ${rec !== 'custom' ? `<small class="avail">${free ? (free === 1 ? t('seatFree1') : t('seatsFree', { n: free })) + (slotsAreDemo ? ' ' + t('demoData') : '') : t('noSeats')}</small>` : ''}</div>
       ${compact && rec !== 'start' ? `<button class="pill up" type="button" data-final>${esc(t('choose', { p: pname(rec) }))}</button>` : ''}</div>`;
   };
   function render() {
     root.dataset.mode = st.mode;
+    if (st.mode !== 'room') { root.style.left = ''; root.style.top = ''; } // fuori dalle sale il pannello torna nella sua posizione
     const body = root.querySelector('.cfg-body'), steps = root.querySelector('.cfg-steps');
     if (st.mode === 'intro') {
       steps.innerHTML = '';
@@ -100,16 +102,18 @@ export function configurator(opts) {
         : `<h2>${esc(siteTitle())}</h2>
         <div class="picked">${[...st.on].map((id, i) => `<span style="--i:${i}">${esc(fl(F.find((f) => f.id === id) || { id, label: id }))}</span>`).join('')}</div>
         ${recBox(false)}
+        <div class="cfg-acts book">${(() => { const pr = P[rec], dep = pr.price == null ? null : (pr.deposit ?? Math.round(pr.price * cfg.depositPercent / 100));
+          return `<button class="btn" type="button" data-dept="${rec}"><span class="t"><span>${esc(dep == null ? t('bookNowCustom') : t('bookNow'))}</span>${dep == null ? '' : `<small>${esc(t('bookNowSub', { d: opts.fmt(dep) }))}</small>`}</span></button>`; })()}</div>
         <form id="cfgForm" class="form" novalidate>
-          <p class="cfg-sub">${t('proposal')}</p>
+          <p class="cfg-sub talk">${t('talkFirst')}</p>
           <label class="fld"><span>${t('fullName')}</span><input name="name" required autocomplete="name" maxlength="80"></label>
           <label class="fld"><span>${t('email')}</span><input name="email" type="email" required autocomplete="email" maxlength="120"></label>
           <label class="fld"><span>${t('phone')} <i>${t('optional')}</i></span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
           <label class="fld"><span>${t('notes')} <i>${t('optional')}</i></span><textarea name="notes" rows="2" maxlength="800"></textarea></label>
           <label class="ok"><input type="checkbox" name="consent" required> <span>${t('consent')}</span></label>
           <p class="err" id="cfgErr" role="alert"></p>
-          <div class="cfg-acts"><button class="btn" type="submit"><span class="t"><span>${esc(t('send', { p: pname(rec) }))}</span><small>${t('sendSub')}</small></span></button></div>
-          <div class="cfg-links"><button class="lnk" type="button" data-dept="${rec}">${t('skipSend')}</button><button class="lnk" type="button" data-room="0">${t('backRooms')}</button></div>
+          <div class="cfg-acts"><button class="pill" type="submit">${t('sendOnly')}</button></div>
+          <div class="cfg-links"><button class="lnk" type="button" data-room="0">${t('backRooms')}</button></div>
         </form>`;
     }
     root.querySelector('.cfg-skip').textContent = t('chooseSelf');
