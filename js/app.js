@@ -102,7 +102,7 @@ try {
 }
 // risoluzione limitata a un numero di pixel sostenibile: su schermi grandi e retina il disegno a piena risoluzione bloccava la grafica
 const pxBudget = () => Q.pxBudget;
-const dprFor = () => Math.min(devicePixelRatio || 1, Q.dprMax, Math.max(0.6, Math.sqrt(pxBudget() / (innerWidth * innerHeight))));
+const dprFor = () => Math.min(devicePixelRatio || 1, Q.dprMax, Math.max(1, Math.sqrt(pxBudget() / (innerWidth * innerHeight))));
 let dpr = dprFor(), dprTarget = dpr;
 renderer.setPixelRatio(dpr);
 renderer.setSize(innerWidth, innerHeight, false);
@@ -744,8 +744,10 @@ function frame() {
   if (!firstFrame) { firstFrame = true; $('#loading').style.opacity = 0; setTimeout(() => ($('#loading').hidden = true), 800); }
   // qualità adattiva: se il computer fatica si abbassa la risoluzione, poi si spegne il bagliore
   frames++; if (now - fpsT > 1.2) { const fps = frames / (now - fpsT); frames = 0; fpsT = now;
-    if (fps < 32 && dpr > 0.6) { dpr = Math.max(0.6, dpr * 0.8); renderer.setPixelRatio(dpr); resize(); fastCount = 0; }
-    else if (fps < 22 && ++slowCount > 2 && bloom.enabled) { bloom.enabled = false; }
+    // se il dispositivo fatica: prima si spegne il bagliore, poi si abbassa la risoluzione ma mai sotto quella nativa (sotto i testi diventano illeggibili)
+    const dprFloor = Math.min(1, devicePixelRatio || 1);
+    if (fps < 30 && bloom.enabled && ++slowCount > 1) { bloom.enabled = false; slowCount = 0; }
+    else if (fps < 30 && dpr > dprFloor) { dpr = Math.max(dprFloor, dpr * 0.85); renderer.setPixelRatio(dpr); resize(); fastCount = 0; }
     else if (fps > 56 && dpr < dprTarget - 0.01 && ++fastCount > 2) { dpr = Math.min(dprTarget, dpr * 1.12); renderer.setPixelRatio(dpr); resize(); fastCount = 0; } } // se c'è margine, la nitidezza risale
   requestAnimationFrame(frame);
 }

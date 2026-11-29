@@ -31,10 +31,10 @@ function iconImg(id, color) {
 function tileTexture(f, on) {
   const col = on ? '#3fe0cc' : 'rgba(200,220,245,.55)';
   const img = iconImg(f.id, on ? '#7ff0e0' : '#9fb4d0');
-  const tex = canvasTex(512, 252, (c, w, h) => draw(c, w, h));
-  function draw(c, w, h) {
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = on ? 'rgba(14,60,70,.82)' : 'rgba(18,28,50,.55)'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 34); c.fill();
+  const tex = canvasTex(1024, 504, (c) => draw(c));
+  function draw(c) {
+    const w = 512, h = 252; c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, w, h);
+    c.fillStyle = on ? 'rgba(14,60,70,.9)' : 'rgba(16,26,48,.86)'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 34); c.fill();
     c.lineWidth = on ? 5 : 3; c.strokeStyle = col; if (!on) c.setLineDash([14, 10]); c.shadowColor = '#3fe0cc'; c.shadowBlur = on ? 24 : 0; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 34); c.stroke(); c.setLineDash([]); c.shadowBlur = 0;
     if (img.complete && img.naturalWidth) c.drawImage(img, 34, h / 2 - 48, 96, 96);
     c.fillStyle = on ? '#ffffff' : 'rgba(225,235,250,.7)'; c.font = '500 44px Montserrat, sans-serif'; c.textBaseline = 'middle';
@@ -44,7 +44,7 @@ function tileTexture(f, on) {
     let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 330) { fs -= 2; c.font = `500 ${fs}px Montserrat, sans-serif`; }
     if (l2) { c.fillText(l1, 150, h / 2 - 24); c.fillText(l2, 150, h / 2 + 26); } else c.fillText(l1, 150, h / 2);
   }
-  img.onload = () => { const c = tex.image.getContext('2d'); draw(c, tex.image.width, tex.image.height); tex.needsUpdate = true; };
+  img.onload = () => { draw(tex.image.getContext('2d')); tex.needsUpdate = true; };
   return tex;
 }
 
@@ -60,13 +60,13 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.12, 64), mats.frame); base.position.y = 0.06; g.add(base);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.025, 8, 96), glowMat(0.9)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.13; g.add(ring);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.75, 12), mats.frame); pole.position.y = 0.5; g.add(pole);
-    const slab = new THREE.Mesh(new RoundedBoxGeometry(3.6, 2.45, 0.06, 4, 0.16), slabMat); slab.position.y = 2.05; g.add(slab);
+    const slab = new THREE.Mesh(new RoundedBoxGeometry(3.6, 2.45, 0.06, 4, 0.16), slabMat); slab.position.y = 2.05; slab.renderOrder = 1; g.add(slab);
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new RoundedBoxGeometry(3.6, 2.45, 0.06, 2, 0.16), 30), new THREE.LineBasicMaterial({ color: 0x7ff0e0, transparent: true, opacity: 0.55 })); edge.position.copy(slab.position); g.add(edge);
-    const title = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.52), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(1024, 162, (c, w, h) => {
+    const title = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.52), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(2048, 324, (c, w, h) => { c.scale(2, 2); h = 162;
       c.textBaseline = 'middle'; c.font = '500 56px Montserrat, sans-serif'; c.fillStyle = '#ffffff'; c.letterSpacing = '6px'; c.fillText(tr('rooms', k, 'name', ROOMS[k].name).toUpperCase(), 10, 52);
       c.letterSpacing = '0px'; c.font = '400 36px Montserrat, sans-serif'; c.fillStyle = 'rgba(160,240,230,.9)'; c.fillText(tr('rooms', k, 'sub', ROOMS[k].sub), 12, 118);
     }) }));
-    title.position.set(0, 2.92, 0.05); g.add(title);
+    title.position.set(0, 2.92, 0.05); title.renderOrder = 6; g.add(title);
     const halo = { intensity: 0 };
     // i pezzi della sala: spenti sono contorni tratteggiati, accesi brillano
     const list = features.filter((f) => f.pkg === k), slots = [];
@@ -75,9 +75,9 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
       const x = lone ? 0 : col ? 0.86 : -0.86, y = 1.72 + ((rows - 1) / 2 - row) * 0.84;
       const slot = new THREE.Vector3(x, y, 0.06);
       const off = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map: tileTexture(f, false), transparent: true, toneMapped: false, depthWrite: false }));
-      off.position.copy(slot); g.add(off);
+      off.position.copy(slot); off.renderOrder = 6; g.add(off);
       const on = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map: tileTexture(f, true), transparent: true, toneMapped: false, depthWrite: false, opacity: 0 }));
-      on.position.copy(slot).add(new THREE.Vector3(0, 0, 0.01)); on.visible = false; g.add(on);
+      on.position.copy(slot).add(new THREE.Vector3(0, 0, 0.01)); on.visible = false; on.renderOrder = 7; g.add(on);
       const hit = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ visible: false })); hit.position.copy(slot); g.add(hit);
       tiles[f.id] = { f, k, g, off, on, hit, slot, state: 0, target: 0 };
       slots.push(slot);
@@ -86,10 +86,10 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
   }
   // l'assemblaggio finale, nell'atrio
   const asm = new THREE.Group(); asm.position.set(0, 0.31, 2.0); lab.add(asm); asm.visible = false;
-  const asmSlab = new THREE.Mesh(new RoundedBoxGeometry(5.4, 3.3, 0.06, 4, 0.22), slabMat); asmSlab.position.y = 2.05; asm.add(asmSlab);
+  const asmSlab = new THREE.Mesh(new RoundedBoxGeometry(5.4, 3.3, 0.06, 4, 0.22), slabMat); asmSlab.position.y = 2.05; asmSlab.renderOrder = 1; asm.add(asmSlab);
   const asmEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new RoundedBoxGeometry(5.4, 3.3, 0.06, 2, 0.22), 30), new THREE.LineBasicMaterial({ color: 0x7ff0e0, transparent: true, opacity: 0.7 })); asmEdge.position.y = 2.05; asm.add(asmEdge);
   let asmTitleTex = null;
-  const asmTitle = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.46), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false })); asmTitle.position.set(0, 3.42, 0.05); asm.add(asmTitle);
+  const asmTitle = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.46), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false })); asmTitle.position.set(0, 3.42, 0.05); asmTitle.renderOrder = 6; asm.add(asmTitle);
   const asmTiles = [];
 
   const spark = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(120,255,235,.6)'); g.addColorStop(1, 'rgba(63,224,204,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
@@ -104,7 +104,7 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
     const to = lab.worldToLocal(wpos(t.g, t.slot));
     const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 2.2, 0));
     const m = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map: t.on.material.map, transparent: true, toneMapped: false, depthWrite: false }));
-    m.quaternion.copy(t.g.quaternion); lab.add(m);
+    m.quaternion.copy(t.g.quaternion); m.renderOrder = 8; lab.add(m);
     const sp = new THREE.Sprite(sparkMat()); sp.scale.setScalar(0.8); lab.add(sp);
     flights.push({ m, sp, from, ctrl, to, t0: now(), dur, done: () => { t.on.visible = true; t.flash = now(); } });
   }
@@ -128,7 +128,7 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
       const x = (c - (inRow - 1) / 2) * 1.22, y = 2.05 + ((rows - 1) / 2 - r) * 0.62;
       const from = lab.worldToLocal(wpos(t.g, t.slot)), to = new THREE.Vector3(x, y + 0.31, 2.06);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(TW * sc, TH * sc), new THREE.MeshBasicMaterial({ map: t.on.material.map, transparent: true, toneMapped: false, depthWrite: false }));
-      lab.add(m); m.position.copy(from);
+      m.renderOrder = 8; lab.add(m); m.position.copy(from);
       const sp = new THREE.Sprite(sparkMat()); sp.scale.setScalar(0.7); lab.add(sp);
       const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.2, 0));
       flights.push({ m, sp, from, ctrl, to, t0: now() + 0.12 * i, dur: 1.5, keep: true, qFrom: t.g.quaternion.clone() });
