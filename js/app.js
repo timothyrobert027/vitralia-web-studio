@@ -9,7 +9,8 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 import { RoundedBoxGeometry } from './vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { PALETTE, C } from './palette.js';
 import { buildV, buildTunnel } from './vgeometry.js';
-import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket } from './world.js';
+import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, upgradeTexturesHD } from './world.js';
+import { detectQuality } from './quality.js';
 import { CameraRig } from './camera.js';
 import { Sound } from './audio.js';
 import { configurator } from './configurator.js';
@@ -29,7 +30,11 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // versione leggera: richiesta con ?lite, oppure ricordata se questo computer non ha retto gli effetti pesanti
 const store_ = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const lite = new URLSearchParams(location.search).has('lite') || store_.get('vitralia-lite') === '1';
-const mobile = lite || matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
+// livello di qualità: dipende dalla scheda grafica, dai processori e dalla memoria del dispositivo
+const Q = detectQuality({ coarse: matchMedia('(pointer: coarse)').matches, forced: lite ? 'low' : new URLSearchParams(location.search).get('q') });
+const mobile = Q.light; // materiali e geometrie leggeri (telefoni e computer meno potenti)
+setTextureQuality(Q.tex === 'hd' ? 'base' : Q.tex); // le texture HD arrivano dopo l'avvio
+console.info(`[Vitralia] qualità: ${Q.tier} (${Q.why})`);
 
 // ================= stato centralizzato =================
 // Ogni passaggio di scena passa da qui. Il lancio è bloccato se il pagamento non è confermato
@@ -61,7 +66,7 @@ const store = {
   },
   on(f) { this.subs.push(f); },
 };
-window.vitralia = { store };
+window.vitralia = { store, quality: Q };
 const ROOMS_VISIBLE = new Set(['INITIAL', 'INTRO', 'PORTAL', 'LAB_EXTERIOR', 'FEATURE_SELECTION', 'PREVIEW_FLIGHT']);
  // utile per i test
 
@@ -89,13 +94,14 @@ try {
   $('#loading').hidden = true; $('#nogl').hidden = false; throw new Error('WebGL non disponibile');
 }
 // risoluzione limitata a un numero di pixel sostenibile: su schermi grandi e retina il disegno a piena risoluzione bloccava la grafica
-const pxBudget = () => (mobile ? 1.7e6 : 2.6e6);
-let dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2, Math.max(0.6, Math.sqrt(pxBudget() / (innerWidth * innerHeight))));
+const pxBudget = () => Q.pxBudget;
+const dprFor = () => Math.min(devicePixelRatio || 1, Q.dprMax, Math.max(0.6, Math.sqrt(pxBudget() / (innerWidth * innerHeight))));
+let dpr = dprFor(), dprTarget = dpr;
 renderer.setPixelRatio(dpr);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = !mobile; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = Q.shadows > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); goLite('La grafica 3D si è interrotta.'); });
 // se un effetto non si compila su questa scheda grafica, si riparte nella versione leggera (una sola volta)
 function goLite(why) {
@@ -119,9 +125,10 @@ const P = (p, t, fov) => ({ p: p.clone ? p.clone() : new THREE.Vector3(...p), t:
 let composer = null, bloom = null, lens = null;
 function makeComposer() {
   composer = new EffectComposer(renderer);
+  if (Q.msaa && renderer.capabilities.isWebGL2) { composer.renderTarget1.samples = Q.msaa; composer.renderTarget2.samples = Q.msaa; } // bordi lisci anche con gli effetti
   composer.addPass(new RenderPass(scene, cam));
   bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), mobile ? 0.45 : 0.6, 0.55, 0.86);
-  composer.addPass(bloom);
+  composer.addPass(bloom); bloom.enabled = Q.bloom;
   composer.addPass(new OutputPass());
   // finitura da obiettivo cinematografico: grana fine, vignettatura morbida, lieve separazione dei colori ai bordi (più forte in velocità)
   lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, time: { value: 0 }, ca: { value: 0 }, vig: { value: 0.32 }, grain: { value: mobile ? 0.025 : 0.035 } },
@@ -141,7 +148,7 @@ makeComposer();
 scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x0d1018, 0.22));
 const sun = new THREE.DirectionalLight(0xdfe7ff, 1.6);
 sun.position.copy(LAB).addScaledVector(SUN_DIR, 120); sun.target.position.copy(LAB); scene.add(sun, sun.target);
-if (!mobile) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; }
+if (Q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadows, Q.shadows); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; }
 
 // ================= mondo =================
 const mats = makeMaterials(mobile);
@@ -617,10 +624,10 @@ function resize() {
   cam.updateProjectionMatrix(); composer.setPixelRatio(dpr); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2);
   if (!ui.pass.hidden) fitPass();
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => { dprTarget = dprFor(); dpr = Math.min(dpr, dprTarget); renderer.setPixelRatio(dpr); resize(); });
 
 const tmpC = new THREE.Color();
-let firstFrame = false;
+let firstFrame = false, fastCount = 0;
 let last = performance.now() / 1000, frames = 0, fpsT = last, slowCount = 0;
 function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now;
@@ -654,8 +661,9 @@ function frame() {
   if (!firstFrame) { firstFrame = true; $('#loading').style.opacity = 0; setTimeout(() => ($('#loading').hidden = true), 800); }
   // qualità adattiva: se il computer fatica si abbassa la risoluzione, poi si spegne il bagliore
   frames++; if (now - fpsT > 1.2) { const fps = frames / (now - fpsT); frames = 0; fpsT = now;
-    if (fps < 32 && dpr > 0.6) { dpr = Math.max(0.6, dpr * 0.8); renderer.setPixelRatio(dpr); resize(); }
-    else if (fps < 22 && ++slowCount > 2 && bloom.enabled) { bloom.enabled = false; } }
+    if (fps < 32 && dpr > 0.6) { dpr = Math.max(0.6, dpr * 0.8); renderer.setPixelRatio(dpr); resize(); fastCount = 0; }
+    else if (fps < 22 && ++slowCount > 2 && bloom.enabled) { bloom.enabled = false; }
+    else if (fps > 56 && dpr < dprTarget - 0.01 && ++fastCount > 2) { dpr = Math.min(dprTarget, dpr * 1.12); renderer.setPixelRatio(dpr); resize(); fastCount = 0; } } // se c'è margine, la nitidezza risale
   requestAnimationFrame(frame);
 }
 
@@ -665,5 +673,6 @@ const paidReturn = await returnFromStripe();
 if (!live && new URLSearchParams(location.search).get('scena') === 'lancio') { V.visible = tunnel.visible = false; setMoon(1); renderer.setClearColor(0x1b2a47); store.ctx.dept = 'business'; launch({ demoPreview: true }); }
 if (!paidReturn && store.state === 'INITIAL') intro();
 requestAnimationFrame(frame);
+if (Q.tex === 'hd') setTimeout(() => upgradeTexturesHD(), 2500); // computer potenti: texture a risoluzione piena dopo l'avvio
 setTimeout(() => { $('#loading').style.opacity = 0; setTimeout(() => ($('#loading').hidden = true), 800); }, 5000); // di riserva: normalmente sparisce al primo fotogramma
 })().catch((e) => { if (!/WebGL non disponibile/.test(String(e && e.message))) window.__vitraliaError?.('Errore: ' + ((e && e.message) || e)); });

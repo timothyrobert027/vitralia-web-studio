@@ -49,6 +49,20 @@ Il passaggio a `LAUNCH` viene rifiutato se il pagamento non è confermato. L'uni
 - Una riserva scaduta (sessione Stripe scaduta) libera la postazione.
 - Un eventuale doppio pagamento viene salvato in `conflict/…` e va gestito a mano con un rimborso.
 
+## Qualità adattiva
+
+`js/quality.js` riconosce il dispositivo (scheda grafica, processori, memoria) e sceglie un livello:
+
+| Livello | Per chi | Cosa cambia |
+|---|---|---|
+| ultra | schede dedicate (RTX, GTX, Radeon RX), Mac con chip Apple | fino al 4K, texture HD a risoluzione piena caricate dopo l'avvio, ombre 4096, vetro vero, antialiasing |
+| high | grafica integrata recente (Iris Xe, Radeon integrate) | texture 2K, ombre 2048, vetro vero, antialiasing |
+| medium | computer datati e telefoni | vetro semplificato, niente ombre |
+| low | computer molto vecchi, grafica software | l'essenziale: niente bagliore, risoluzione contenuta |
+
+Durante la visita la risoluzione si abbassa se il dispositivo fatica e risale se ha margine.
+Per le prove si può forzare un livello con `?q=ultra`, `?q=high`, `?q=medium` o `?q=low`.
+
 ## Compilazione
 
 Il sito carica `js/app.bundle.js`, la versione compilata dei moduli in `js/`, compatibile anche con browser meno recenti (Chrome 64+, Safari 12+). Dopo ogni modifica ai file in `js/` va rigenerata:

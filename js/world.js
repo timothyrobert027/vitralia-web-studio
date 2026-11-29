@@ -24,11 +24,27 @@ const rnd = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return 
 
 // ---------- texture fotorealistiche (generate con Higgsfield, assets/tex) ----------
 const _ld = new THREE.TextureLoader();
+// qualità delle texture: 'm' (1K), 'base' (2K), 'hd' (risoluzione piena, caricata dopo l'avvio)
+let TEXQ = 'base';
+const _photo = [];
+export function setTextureQuality(q) { TEXQ = q; }
 export function photoTex(name, mobile, { rep = [1, 1], srgb = true } = {}) {
-  const t = _ld.load(`assets/tex/${name}${mobile ? '-m' : ''}.jpg`);
+  const t = _ld.load(`assets/tex/${name}${TEXQ === 'm' ? '-m' : ''}.jpg`);
+  _photo.push({ t, name });
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 8;
   return t;
+}
+// sui computer più potenti, dopo l'avvio si sostituiscono le texture con le versioni a risoluzione piena (una alla volta)
+const HD = new Set(['regolith', 'regolith-h', 'terrain', 'floor', 'alu', 'pad', 'sky']);
+export async function upgradeTexturesHD() {
+  const done = new Map();
+  for (const { t, name } of _photo) {
+    if (!HD.has(name)) continue;
+    let img = done.get(name);
+    if (!img) { img = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `assets/tex/${name}-hd.jpg`; }); done.set(name, img); }
+    if (img) { t.image = img; t.needsUpdate = true; }
+  }
 }
 
 // ---------- texture disegnate in codice ----------
