@@ -323,17 +323,26 @@ function arriveLab() {
   renderer.setClearColor(0x1b2a47); cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0;
   V.visible = tunnel.visible = false; setMoon(1); rig.breath = 1;
   store.go('LAB_EXTERIOR');
-  say('The Website Lab', 2600);
-  setTimeout(toLobby, reduce ? 900 : 2900);
+  say('The Website Lab');
+  labReady();
 }
+// dall'alto: il visitatore decide quando entrare (pulsante, oppure clic sul laboratorio)
+let labHit = null;
+function labReady() {
+  if (!labHit) { labHit = new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 1, R_LAB + 1, 12, 32), new THREE.MeshBasicMaterial({ visible: false })); labHit.position.set(0, 6, 0); lab.lab.add(labHit); }
+  const go = () => { if (store.state !== 'LAB_EXTERIOR') return; picks = []; dock(null); say(null); canvas.style.cursor = ''; toLobby(); };
+  dock([{ html: t('enterLab'), on: go }]);
+  picks = [{ obj: labHit, on: go, hover: (v) => { glowLab = v; } }];
+}
+let glowLab = false;
 function skip() {
   if (!['INTRO', 'PORTAL'].includes(store.state)) return;
   store.go('LAB_EXTERIOR');
   rig.move = null; dock(null);
   V.visible = tunnel.visible = false; lab.lab.visible = moon.visible = moon.userData.rocks.visible = true; setMoon(1);
   cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0;
-  rig.set(OVER); rig.breath = 1; renderer.setClearColor(0x1b2a47); say('The Website Lab', 2400);
-  setTimeout(toLobby, 1800);
+  rig.set(OVER); rig.breath = 1; renderer.setClearColor(0x1b2a47); say('The Website Lab');
+  labReady();
 }
 $('#skip').addEventListener('click', skip);
 addEventListener('wheel', (e) => { if (store.state === 'INTRO' && e.deltaY > 8) enter(); }, { passive: true });
@@ -671,7 +680,7 @@ function frame() {
   }
   // luce dei reparti: quello scelto o puntato è più intenso
   for (const k of KEYS) {
-    const on = glow.dept === k || glow.card === k, l = lab.lights[k];
+    const on = glow.dept === k || glow.card === k || glowLab, l = lab.lights[k];
     l.intensity += ((on ? 130 : 62) - l.intensity) * Math.min(1, dt * 3);
     DEPTS[k].arc.material.color.copy(tmpC.copy(DEPTS[k].color).multiplyScalar(on ? 3.4 : 1.8));
   }

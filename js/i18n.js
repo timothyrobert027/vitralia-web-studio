@@ -26,6 +26,7 @@ const S = {
   audio: { it: 'Audio', fr: 'Son', de: 'Ton', es: 'Audio' },
   audioOn: { it: 'Audio on', fr: 'Son activé', de: 'Ton an', es: 'Audio activado' },
   skip: { it: 'Salta', fr: 'Passer', de: 'Überspringen', es: 'Saltar' },
+  enterLab: { it: 'Entra nel laboratorio', fr: 'Entrez dans le laboratoire', de: 'Labor betreten', es: 'Entra en el laboratorio' },
   enterV: { it: 'Entra nella V', fr: 'Entrez dans le V', de: 'Treten Sie ins V ein', es: 'Entra en la V' },
   chooseDept: { it: 'Scegli il tuo reparto.', fr: 'Choisissez votre département.', de: 'Wählen Sie Ihre Abteilung.', es: 'Elige tu departamento.' },
   yourFeatures: { it: 'Le tue funzionalità', fr: 'Vos fonctionnalités', de: 'Ihre Funktionen', es: 'Tus funcionalidades' },
