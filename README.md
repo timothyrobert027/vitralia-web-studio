@@ -49,6 +49,16 @@ Il passaggio a `LAUNCH` viene rifiutato se il pagamento non è confermato. L'uni
 - Una riserva scaduta (sessione Stripe scaduta) libera la postazione.
 - Un eventuale doppio pagamento viene salvato in `conflict/…` e va gestito a mano con un rimborso.
 
+## Lingue
+
+Il sito è in italiano, francese, tedesco e spagnolo (`js/i18n.js`). La lingua:
+- si sceglie in alto a destra;
+- viene ricordata sul dispositivo;
+- al primo accesso segue la lingua del browser;
+- si può forzare con `?lang=it|fr|de|es`.
+
+Le richieste del configuratore arrivano a Netlify con il campo `lang`. Elenchi (funzionalità, settori, sale) e prezzi si traducono per id; `config.json` resta la fonte dei dati.
+
 ## Qualità adattiva
 
 `js/quality.js` riconosce il dispositivo (scheda grafica, processori, memoria) e sceglie un livello:

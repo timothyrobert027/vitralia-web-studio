@@ -163,7 +163,7 @@ export function buildTunnel(curve, { count = 60, edgeR = 0.13, from = 0.0, to = 
         float d=length(vV); vec3 v=vV/d;
         float fres=pow(1.-abs(dot(normalize(vN),v)),2.2);                 // il vetro si accende di taglio
         float lanes=pow(abs(sin(vP*3.14159*32.)),60.);                   // corsie di luce lungo le pareti
-        float ring=pow(.5+.5*sin(vS*.16+time*7.),40.);                    // anelli che corrono verso la camera
+        float ring=pow(.5+.5*sin(vS*.16+time*11.),40.);                    // anelli che corrono verso la camera
         float flow=pow(.5+.5*sin(vS*.045+vP*40.+time*3.),8.)*.35;          // riflessi che scorrono
         float ends=smoothstep(0.,40.,vS)*(1.-smoothstep(total*.72,total,vS));
         float depth=smoothstep(320.,30.,d)*smoothstep(3.,14.,d);          // il fondo sfuma nel buio, nulla troppo vicino all'obiettivo
@@ -174,12 +174,12 @@ export function buildTunnel(curve, { count = 60, edgeR = 0.13, from = 0.0, to = 
   walls.renderOrder = 3;
 
   // ---- scie di luce: brevi tratti allineati alla direzione di volo, danno la sensazione di velocità ----
-  const nS = 700, sp = new Float32Array(nS * 6), sc = new Float32Array(nS * 6);
+  const nS = 1300, sp = new Float32Array(nS * 6), sc = new Float32Array(nS * 6);
   for (let i = 0; i < nS; i++) {
     const u = from + (to - from) * (0.03 + 0.85 * ((i * 0.618) % 1)), p = curve.getPointAt(u), t = curve.getTangentAt(u).normalize();
     const z = t.clone().negate(), x = new THREE.Vector3().crossVectors(up, z).normalize(), y = new THREE.Vector3().crossVectors(z, x);
     const a = ((i * 2.399) % (Math.PI * 2)), r = 1.4 + ((i * 0.377) % 1) * 1.7, off = x.clone().multiplyScalar(Math.cos(a) * r * 1.3).addScaledVector(y, Math.sin(a) * r);
-    const p0 = p.clone().add(off), p1 = p0.clone().addScaledVector(t, 2.5 + ((i * 0.71) % 1) * 5);
+    const p0 = p.clone().add(off), p1 = p0.clone().addScaledVector(t, 4 + ((i * 0.71) % 1) * 9);
     sp.set([p0.x, p0.y, p0.z, p1.x, p1.y, p1.z], i * 6);
     const c = logoGradient((Math.cos(a) + 1) / 2); sc.set([0, 0, 0, c.r * 1.4, c.g * 1.4, c.b * 1.4], i * 6);
   }

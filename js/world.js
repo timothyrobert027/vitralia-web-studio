@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from './vendor/jsm/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, mergeVertices } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { buildV, buildTunnel, vShape } from './vgeometry.js';
 import { PALETTE, C, logoGradient } from './palette.js';
+import { t, tr } from './i18n.js';
 
 export const LAB = new THREE.Vector3(0, -400, -900);       // centro del laboratorio sulla Luna
 export const ROCKET_AT = new THREE.Vector3(31, 0, 7);       // posizione del razzo, relativa al laboratorio (non si sposta mai)
@@ -59,7 +60,7 @@ function gradText(ctx, text, x, y, w) { const g = ctx.createLinearGradient(x - w
 export const siteScreen = (accent = PALETTE.azure, title = '') => canvasTex(512, 320, (c, w, h) => {
   const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#0b1636'); g.addColorStop(1, '#0d2f4d'); c.fillStyle = g; c.fillRect(0, 0, w, h);
   c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, 0, w, 26); ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { c.fillStyle = col; c.beginPath(); c.arc(16 + i * 14, 13, 4, 0, 7); c.fill(); });
-  c.fillStyle = '#eef4ff'; c.font = '600 30px Montserrat, sans-serif'; c.fillText(title || 'Il tuo sito', 28, 86);
+  c.fillStyle = '#eef4ff'; c.font = '600 30px Montserrat, sans-serif'; c.fillText(title || t('yourSite'), 28, 86);
   c.fillStyle = 'rgba(238,244,255,.5)'; c.fillRect(28, 104, 220, 8); c.fillRect(28, 120, 170, 8);
   const b = c.createLinearGradient(28, 0, 160, 0); b.addColorStop(0, PALETTE.blue); b.addColorStop(1, PALETTE.teal); c.fillStyle = b; c.beginPath(); c.roundRect(28, 140, 120, 30, 15); c.fill();
   const m = c.createLinearGradient(300, 50, 490, 180); m.addColorStop(0, accent); m.addColorStop(1, '#0d2f4d'); c.fillStyle = m; c.beginPath(); c.roundRect(300, 50, 186, 130, 10); c.fill();
@@ -220,14 +221,14 @@ export function workstation(mats, { occupied, screen }) {
 }
 // targhetta sopra la scrivania: codice, stato, lucchetto (verde acqua se libera, rosso discreto se occupata)
 export function seatBadge(mats, id, free) {
-  const t = glassTag(mats, 0.62, 0.5, (c, w, h) => {
+  const badge = glassTag(mats, 0.62, 0.5, (c, w, h) => {
     const col = free ? '#3fe0cc' : '#ff7a7a';
     c.strokeStyle = free ? 'rgba(63,224,204,.9)' : 'rgba(255,122,122,.5)'; c.lineWidth = 6; c.shadowColor = col; c.shadowBlur = free ? 22 : 8; c.beginPath(); c.roundRect(8, 8, w - 16, h - 16, 60); c.stroke(); c.shadowBlur = 0;
     c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 96px Montserrat, sans-serif'; c.fillText(id, w / 2, 140);
-    c.fillStyle = col; c.font = '400 60px Montserrat, sans-serif'; c.fillText(free ? 'Libera' : 'Occupata', w / 2, 230);
+    c.fillStyle = col; c.font = '400 60px Montserrat, sans-serif'; c.fillText(free ? t('free') : t('occupied'), w / 2, 230);
     c.strokeStyle = col; c.lineWidth = 7; const x = w / 2, y = 300; c.strokeRect(x - 26, y, 52, 40); c.beginPath(); free ? c.arc(x + 20, y, 18, Math.PI, 0) : c.arc(x, y, 18, Math.PI, 0); c.stroke();
   });
-  t.userData.free = free; return t;
+  badge.userData.free = free; return badge;
 }
 
 // targhetta di vetro con testo (postazioni e reparti)
@@ -318,9 +319,9 @@ export function buildLab(scene, mats, data, mobile) {
     const d = DEPTS.custom, mid = (d.phi[0] + d.phi[1]) / 2, c = polar(11, mid, 0.31);
     const sofa = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.42, 16, 80, Math.PI * 1.25), mats.white); sofa.rotation.x = -Math.PI / 2; sofa.rotation.z = rad(mid) + Math.PI * 0.38; sofa.position.copy(c).setY(0.75); lab.add(sofa);
     const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 48), mats.frame); tb.position.copy(c).setY(0.85); lab.add(tb);
-    const scrP = polar(16.6, mid, 2.1), scr = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.4), new THREE.MeshBasicMaterial({ map: siteScreen(d.color.getStyle(), 'Su misura'), toneMapped: false })); scr.position.copy(scrP); scr.lookAt(new THREE.Vector3(0, 2.1, 0)); lab.add(scr);
+    const scrP = polar(16.6, mid, 2.1), scr = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.4), new THREE.MeshBasicMaterial({ map: siteScreen(d.color.getStyle(), tr('packages', 'custom', 'name', 'Su misura')), toneMapped: false })); scr.position.copy(scrP); scr.lookAt(new THREE.Vector3(0, 2.1, 0)); lab.add(scr);
     (data.slots.custom || []).forEach((slot, i) => {
-      const phi = mid + (i - 0.5) * 16, ws = workstation(mats, { occupied: slot.status !== 'free', screen: siteScreen(d.color.getStyle(), 'Su misura') });
+      const phi = mid + (i - 0.5) * 16, ws = workstation(mats, { occupied: slot.status !== 'free', screen: siteScreen(d.color.getStyle(), tr('packages', 'custom', 'name', 'Su misura')) });
       ws.g.position.copy(polar(14.2, phi, 0.31)); ws.g.rotation.y = outward(phi); lab.add(ws.g); const b = seatBadge(mats, slot.id, slot.status === 'free'); b.position.set(0, 1.72, 0.35); ws.g.add(b); seats.custom.push({ ...ws, k: 'custom', slot, phi, r: 14.2, badge: b });
     });
   }

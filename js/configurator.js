@@ -1,19 +1,12 @@
 // Il configuratore: il cliente sceglie cosa gli serve, vede il suo sito prendere forma
 // e riceve il pacchetto consigliato (il più basso che include tutte le funzionalità scelte).
+// Tutto fluttua nel laboratorio: la domanda iniziale è una lastra di vetro sospesa nell'atrio,
+// nelle sale si toccano i pezzi sulla postazione 3D e sotto fluttua solo una piccola guida.
+import { t, tr, lang } from './i18n.js';
 const RANK = { start: 0, business: 1, premium: 2, custom: 3 };
 const KEYS = ['start', 'business', 'premium', 'custom'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// testi della pagina d'esempio per settore (solo per l'anteprima)
-const HERO = {
-  'Ristorante / bar': ['Il gusto che ti aspetta', 'Prenota un tavolo'],
-  Negozio: ['Le novità sono arrivate', 'Scopri i prodotti'],
-  'Studio / professionista': ['Competenza al tuo servizio', 'Fissa un appuntamento'],
-  'Hotel / turismo': ['Il tuo soggiorno inizia qui', 'Verifica disponibilità'],
-  'Salute / benessere': ['Prenditi cura di te', 'Prenota un trattamento'],
-  'Artigiano / servizi': ['Lavori fatti a regola d\'arte', 'Richiedi un preventivo'],
-  Altro: ['Benvenuti', 'Scopri di più'],
-};
 export const ICON = {
   pages: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   contact: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
@@ -31,96 +24,99 @@ export const ICON = {
   customfx: '<path d="M12 3l2.2 5.2L20 9l-4.3 3.8L17 19l-5-3-5 3 1.3-6.2L4 9l5.8-.8z"/>',
   app: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
 };
+
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.pages}</svg>`;
 
 export function configurator(opts) {
   const { cfg, slots, slotsAreDemo, onGo, onSkip, onRecommend } = opts;
   const root = document.querySelector('#cfg');
-  const F = cfg.features || [], P = cfg.packages;
+  const F = cfg.features || [], P = cfg.packages, ROOM = opts.rooms, ORDER = opts.order;
   const st = { mode: 'intro', room: 0, sector: '', business: '', on: new Set(), sent: false };
   const freeCount = (k) => (slots[k] || []).filter((s) => s.status === 'free').length;
-
+  const fl = (f) => tr('features', f.id, 'label', f.label), fs = (f) => tr('features', f.id, 'sub', f.sub);
+  const pname = (k) => tr('packages', k, 'name', P[k].name);
   const recommend = () => { let r = 0; for (const id of st.on) { const f = F.find((x) => x.id === id); if (f) r = Math.max(r, RANK[f.pkg] ?? 0); } return KEYS[r]; };
-  const needs = (k) => F.filter((f) => st.on.has(f.id) && f.pkg === k).map((f) => f.label);
+  const needs = (k) => F.filter((f) => st.on.has(f.id) && f.pkg === k).map(fl);
+  const siteTitle = () => (st.business.trim() ? t('siteOf', { n: st.business.trim() }) : t('yourSite'));
+  const slug = () => (st.business.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '') || 'tuosito') + '.ch';
 
   // ---------- anteprima del sito del cliente ----------
   function preview() {
-    const on = (id) => st.on.has(id), name = esc(st.business || 'La tua attività'), [h1, cta] = HERO[st.sector] || HERO.Altro;
-    const nav = ['Home', 'Chi siamo', on('shop') && 'Shop', on('booking') && 'Prenota', on('blog') && 'Novità', on('gallery') && 'Galleria', on('contact') && 'Contatti'].filter(Boolean);
+    const on = (id) => st.on.has(id), name = esc(st.business || t('pvYourBiz')), sec = st.sector || 'Altro';
+    const h1 = tr('hero', sec, 'h', 'Benvenuti'), cta = tr('hero', sec, 'cta', '');
+    const nav = [t('pvHome'), t('pvAbout'), on('shop') && t('pvShop'), on('booking') && t('pvBook'), on('blog') && t('pvNews'), on('gallery') && t('pvGallery'), on('contact') && t('pvContact')].filter(Boolean);
     return `
-      ${on('seo') ? `<div class="pv-google"><span>Google</span><b>${name} · ${esc(st.sector || 'la tua città')}</b><i>${name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'tuosito'}.ch</i></div>` : ''}
+      ${on('seo') ? `<div class="pv-google"><span>Google</span><b>${name} · ${esc(st.sector ? tr('sectors', st.sector, 'label', st.sector) : t('pvCity'))}</b><i>${slug()}</i></div>` : ''}
       <div class="pv-win">
-        <div class="pv-bar"><i></i><i></i><i></i><span>${name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'tuosito'}.ch</span></div>
+        <div class="pv-bar"><i></i><i></i><i></i><span>${slug()}</span></div>
         <div class="pv-page">
-          <header class="pv-head"><b>${name}</b><nav>${nav.map((n) => `<span>${n}</span>`).join('')}</nav>
-            ${on('langs') ? '<span class="pv-lang">IT · DE · FR · EN</span>' : ''}${on('login') ? '<span class="pv-login">Accedi</span>' : ''}${on('shop') ? '<span class="pv-cart">🛒 2</span>' : ''}</header>
-          <section class="pv-hero"><h3>${esc(h1)}</h3><span class="pv-btn">${esc(on('booking') ? cta : on('shop') ? 'Vai allo shop' : 'Contattaci')}</span></section>
-          ${on('booking') ? `<section class="pv-blk pv-cal"><b>Prenota online</b><div>${Array.from({ length: 14 }, (_, i) => `<span class="${[3, 6, 9].includes(i) ? 'free' : ''}">${i + 1}</span>`).join('')}</div></section>` : ''}
-          ${on('shop') ? `<section class="pv-blk pv-shop"><b>Shop</b><div>${[1, 2, 3].map(() => `<span><i></i>CHF —${on('payments') ? '<em>Acquista</em>' : ''}</span>`).join('')}</div>${on('payments') ? '<small>Carta · TWINT</small>' : ''}</section>` : ''}
-          ${on('gallery') ? '<section class="pv-blk pv-gal"><b>Galleria</b><div><i></i><i></i><i></i><i></i></div></section>' : ''}
-          ${on('blog') ? '<section class="pv-blk pv-blog"><b>Novità</b><div><span></span><span></span></div></section>' : ''}
-          ${on('customfx') ? '<section class="pv-blk pv-fx"><b>✦ La tua funzione su misura</b></section>' : ''}
-          ${on('map') || on('contact') ? `<section class="pv-blk pv-foot">${on('map') ? '<div class="pv-map"><i></i></div>' : ''}${on('contact') ? '<div class="pv-form"><span></span><span></span><em>Invia</em></div>' : ''}</section>` : ''}
-          ${on('integrations') ? '<div class="pv-sync">⟳ sincronizzato con il tuo gestionale</div>' : ''}
+          <header class="pv-head"><b>${name}</b><nav>${nav.map((n) => `<span>${esc(n)}</span>`).join('')}</nav>
+            ${on('langs') ? '<span class="pv-lang">IT · DE · FR · EN</span>' : ''}${on('login') ? `<span class="pv-login">${t('pvLogin')}</span>` : ''}${on('shop') ? '<span class="pv-cart">🛒 2</span>' : ''}</header>
+          <section class="pv-hero"><h3>${esc(h1)}</h3><span class="pv-btn">${esc(on('booking') ? cta : on('shop') ? t('pvToShop') : t('pvContactUs'))}</span></section>
+          ${on('booking') ? `<section class="pv-blk pv-cal"><b>${t('pvBookOnline')}</b><div>${Array.from({ length: 14 }, (_, i) => `<span class="${[3, 6, 9].includes(i) ? 'free' : ''}">${i + 1}</span>`).join('')}</div></section>` : ''}
+          ${on('shop') ? `<section class="pv-blk pv-shop"><b>${t('pvShop')}</b><div>${[1, 2, 3].map(() => `<span><i></i>CHF —${on('payments') ? `<em>${t('pvBuy')}</em>` : ''}</span>`).join('')}</div>${on('payments') ? '<small>Visa · Mastercard · TWINT</small>' : ''}</section>` : ''}
+          ${on('gallery') ? `<section class="pv-blk pv-gal"><b>${t('pvGallery')}</b><div><i></i><i></i><i></i><i></i></div></section>` : ''}
+          ${on('blog') ? `<section class="pv-blk pv-blog"><b>${t('pvNews')}</b><div><span></span><span></span></div></section>` : ''}
+          ${on('customfx') ? `<section class="pv-blk pv-fx"><b>${t('pvCustom')}</b></section>` : ''}
+          ${on('map') || on('contact') ? `<section class="pv-blk pv-foot">${on('map') ? '<div class="pv-map"><i></i></div>' : ''}${on('contact') ? `<div class="pv-form"><span></span><span></span><em>${t('pvSend')}</em></div>` : ''}</section>` : ''}
+          ${on('integrations') ? `<div class="pv-sync">${t('pvSync')}</div>` : ''}
         </div>
         ${on('whatsapp') ? '<span class="pv-wa">WhatsApp</span>' : ''}
       </div>
       ${on('app') ? `<div class="pv-phone"><div><b>${name}</b><span></span><span></span></div></div>` : ''}`;
   }
 
-  // ---------- modi: intro (atrio), room (le sale), final (assemblaggio e proposta) ----------
-  const ROOM = opts.rooms, ORDER = opts.order;
-  const roomFeats = (k) => F.filter((f) => f.pkg === k);
   const recBox = (compact) => {
     const rec = recommend(), p = P[rec], free = freeCount(rec);
-    return `<div class="rec${compact ? ' compact' : ''}" data-rec="${rec}"><div><small>Pacchetto consigliato</small><b>${esc(p.name)} <span>${esc(p.priceLabel)}</span></b>
-      ${!compact ? `<small class="why">${rec === 'start' ? 'Tutto quello che hai scelto è incluso.' : `Per ${esc(needs(rec).join(', '))}`}</small>` : ''}
-      ${rec !== 'custom' ? `<small class="avail">${free ? `${free} ${free === 1 ? 'postazione libera' : 'postazioni libere'}${slotsAreDemo ? ' (dati dimostrativi)' : ''}` : 'Nessuna postazione libera al momento'}</small>` : ''}</div>
-      ${compact && rec !== 'start' ? `<button class="pill up" type="button" data-final>Scegli ${esc(p.name)}</button>` : ''}</div>`;
+    const price = p.price == null ? t('onRequest') : `${p.from ? t('from') + ' ' : ''}CHF ${opts.fmt(p.price)}`;
+    return `<div class="rec${compact ? ' compact' : ''}" data-rec="${rec}"><div><small>${t('recommended')}</small><b>${esc(pname(rec))} <span>${esc(price)}</span></b>
+      ${!compact ? `<small class="why">${rec === 'start' ? t('allIncluded') : esc(t('forList', { l: needs(rec).join(', ') }))}</small>` : ''}
+      ${rec !== 'custom' ? `<small class="avail">${free ? (free === 1 ? t('seatFree1') : t('seatsFree', { n: free })) + (slotsAreDemo ? ' ' + t('demoData') : '') : t('noSeats')}</small>` : ''}</div>
+      ${compact && rec !== 'start' ? `<button class="pill up" type="button" data-final>${esc(t('choose', { p: pname(rec) }))}</button>` : ''}</div>`;
   };
   function render() {
     root.dataset.mode = st.mode;
     const body = root.querySelector('.cfg-body'), steps = root.querySelector('.cfg-steps');
     if (st.mode === 'intro') {
-      steps.innerHTML = '<span class="on">La tua attività</span>';
-      body.innerHTML = `<h2>Che attività hai?</h2><p class="cfg-sub">Poi visitiamo le sale del laboratorio: in ognuna si prepara un pezzo del tuo sito.</p>
-        <div class="chips">${cfg.sectors.map((s, i) => `<button type="button" class="chip${st.sector === s ? ' on' : ''}" style="--i:${i}" data-sector="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-        <label class="fld"><span>Nome dell'attività</span><input id="cfgBiz" type="text" maxlength="60" autocomplete="organization" placeholder="Es. Caffè Lago" value="${esc(st.business)}"></label>
-        <div class="cfg-acts"><button class="btn" type="button" data-room="0" ${st.sector ? '' : 'disabled'}><span class="t"><span>Visita le sale</span><small>${ORDER.length} sale, un pezzo del sito in ognuna</small></span></button></div>`;
+      steps.innerHTML = '';
+      body.innerHTML = `<h2>${t('q1')}</h2><p class="cfg-sub">${t('q1sub')}</p>
+        <div class="chips">${cfg.sectors.map((s, i) => `<button type="button" class="chip${st.sector === s ? ' on' : ''}" style="--i:${i}" data-sector="${esc(s)}">${esc(tr('sectors', s, 'label', s))}</button>`).join('')}</div>
+        <label class="fld"><span>${t('bizName')}</span><input id="cfgBiz" type="text" maxlength="60" autocomplete="organization" placeholder="${esc(t('bizPh'))}" value="${esc(st.business)}"></label>
+        <div class="cfg-acts"><button class="btn" type="button" data-room="0" ${st.sector ? '' : 'disabled'}><span class="t"><span>${t('visit')}</span><small>${t('visitSub', { n: ORDER.length })}</small></span></button></div>`;
     } else if (st.mode === 'room') {
-      const k = ORDER[st.room], r = ROOM[k], list = roomFeats(k), last = st.room === ORDER.length - 1;
-      steps.innerHTML = ORDER.map((x, i) => `<button type="button" class="dot${i === st.room ? ' on' : ''}${i < st.room ? ' done' : ''}" data-room="${i}" aria-label="${esc(ROOM[x].name)}"></button>`).join('');
-      body.innerHTML = `<div class="room-head" key="${k}"><small>Sala ${st.room + 1} di ${ORDER.length} · reparto ${esc(P[k].name)}</small><h2>${esc(r.name)}</h2><p class="cfg-sub">${esc(r.sub)}. Accendi quello che ti serve.</p></div>
-        <div class="feats room">${list.map((f, i) => `<button type="button" class="feat${st.on.has(f.id) ? ' on' : ''}" style="--i:${i}" data-f="${f.id}" aria-pressed="${st.on.has(f.id)}">${svg(f.id)}<span><b>${esc(f.label)}</b><small>${esc(f.sub)}</small></span><i class="sw" aria-hidden="true"></i></button>`).join('')}</div>
-        <div class="room-foot">${recBox(true)}<div class="nav">${st.room ? `<button class="pill" type="button" data-room="${st.room - 1}" aria-label="Sala precedente">←</button>` : ''}
-          <button class="btn" type="button" ${last ? 'data-final' : `data-room="${st.room + 1}"`}><span class="t"><span>${last ? 'Assembla il tuo sito' : esc(ROOM[ORDER[st.room + 1]].name)}</span><small>${last ? 'Tutti i pezzi nell\'atrio' : 'Sala successiva'}</small></span></button></div></div>
-        ${cfg.featuresDraft ? '<p class="draft">Elenco funzionalità in bozza.</p>' : ''}`;
+      const k = ORDER[st.room], list = F.filter((f) => f.pkg === k), last = st.room === ORDER.length - 1;
+      steps.innerHTML = ORDER.map((x, i) => `<button type="button" class="dot${i === st.room ? ' on' : ''}${i < st.room ? ' done' : ''}" data-room="${i}" aria-label="${esc(tr('rooms', x, 'name', ROOM[x].name))}"></button>`).join('');
+      body.innerHTML = `<div class="room-head"><small>${esc(t('roomOf', { i: st.room + 1, n: ORDER.length, p: pname(k) }))}</small><p class="hint">${t('tapPieces')}</p></div>
+        <div class="sr-only">${list.map((f) => `<button type="button" data-f="${f.id}" aria-pressed="${st.on.has(f.id)}">${esc(fl(f))}: ${esc(fs(f))}</button>`).join('')}</div>
+        <div class="room-foot">${recBox(true)}<div class="nav">${st.room ? `<button class="pill" type="button" data-room="${st.room - 1}" aria-label="${t('prevRoom')}">←</button>` : ''}
+          <button class="btn" type="button" ${last ? 'data-final' : `data-room="${st.room + 1}"`}><span class="t"><span>${last ? t('assemble') : esc(tr('rooms', ORDER[st.room + 1], 'name', ROOM[ORDER[st.room + 1]].name))}</span><small>${last ? '' : t('nextRoom')}</small></span></button></div></div>
+        ${cfg.featuresDraft ? `<p class="draft">${t('draft')}</p>` : ''}`;
     } else {
-      const rec = recommend(), p = P[rec];
-      steps.innerHTML = '<span class="on">Il tuo sito è pronto</span>';
+      const rec = recommend();
+      steps.innerHTML = `<span class="on">${t('ready')}</span>`;
       body.innerHTML = st.sent
-        ? `<h2>Grazie${st.name ? ', ' + esc(st.name.split(' ')[0]) : ''}.</h2><p class="cfg-sub">Abbiamo ricevuto la tua richiesta. Ora scegli la tua postazione nel reparto ${esc(p.name)}.</p>
-           <div class="cfg-acts"><button class="btn" type="button" data-dept="${rec}"><span class="t"><span>Vai al reparto ${esc(p.name)}</span></span></button></div>`
-        : `<h2>Il sito di ${esc(st.business || 'la tua attività')}</h2>
-        <div class="picked">${[...st.on].map((id, i) => `<span style="--i:${i}">${esc(F.find((f) => f.id === id)?.label || '')}</span>`).join('')}</div>
+        ? `<h2>${esc(t('thanks', { n: st.name ? ', ' + st.name.split(' ')[0] : '' }))}</h2><p class="cfg-sub">${esc(t('thanksTxt', { p: pname(rec) }))}</p>
+           <div class="cfg-acts"><button class="btn" type="button" data-dept="${rec}"><span class="t"><span>${esc(t('goDept', { p: pname(rec) }))}</span></span></button></div>`
+        : `<h2>${esc(siteTitle())}</h2>
+        <div class="picked">${[...st.on].map((id, i) => `<span style="--i:${i}">${esc(fl(F.find((f) => f.id === id) || { id, label: id }))}</span>`).join('')}</div>
         ${recBox(false)}
         <form id="cfgForm" class="form" novalidate>
-          <p class="cfg-sub">Ricevi la proposta per questo sito.</p>
-          <label class="fld"><span>Nome e cognome</span><input name="name" required autocomplete="name" maxlength="80"></label>
-          <label class="fld"><span>Email</span><input name="email" type="email" required autocomplete="email" maxlength="120"></label>
-          <label class="fld"><span>Telefono <i>(facoltativo)</i></span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
-          <label class="fld"><span>Qualcosa da aggiungere? <i>(facoltativo)</i></span><textarea name="notes" rows="2" maxlength="800"></textarea></label>
-          <label class="ok"><input type="checkbox" name="consent" required> <span>Acconsento a essere ricontattato da Vitralia Web Studio per questa richiesta.</span></label>
+          <p class="cfg-sub">${t('proposal')}</p>
+          <label class="fld"><span>${t('fullName')}</span><input name="name" required autocomplete="name" maxlength="80"></label>
+          <label class="fld"><span>${t('email')}</span><input name="email" type="email" required autocomplete="email" maxlength="120"></label>
+          <label class="fld"><span>${t('phone')} <i>${t('optional')}</i></span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+          <label class="fld"><span>${t('notes')} <i>${t('optional')}</i></span><textarea name="notes" rows="2" maxlength="800"></textarea></label>
+          <label class="ok"><input type="checkbox" name="consent" required> <span>${t('consent')}</span></label>
           <p class="err" id="cfgErr" role="alert"></p>
-          <div class="cfg-acts"><button class="btn" type="submit"><span class="t"><span>Invia e vai al reparto ${esc(p.name)}</span><small>Poi scegli la tua postazione</small></span></button></div>
-          <div class="cfg-links"><button class="lnk" type="button" data-dept="${rec}">Continua senza inviare</button><button class="lnk" type="button" data-room="0">Torna alle sale</button></div>
+          <div class="cfg-acts"><button class="btn" type="submit"><span class="t"><span>${esc(t('send', { p: pname(rec) }))}</span><small>${t('sendSub')}</small></span></button></div>
+          <div class="cfg-links"><button class="lnk" type="button" data-dept="${rec}">${t('skipSend')}</button><button class="lnk" type="button" data-room="0">${t('backRooms')}</button></div>
         </form>`;
     }
+    root.querySelector('.cfg-skip').textContent = t('chooseSelf');
     root.querySelector('.cfg-preview').innerHTML = st.mode === 'final' ? preview() : '';
     onRecommend(st.mode === 'intro' ? null : recommend());
   }
   function go(mode, room = st.room) {
-    const prevRec = recommend();
     st.mode = mode; st.room = room;
     root.classList.remove('on'); // dissolvenza tra un passo e l'altro, mentre la camera si sposta
     // nel finale il pannello sparisce: si guarda l'assemblaggio e il decollo, la proposta arriva in orbita (proposal())
@@ -128,7 +124,6 @@ export function configurator(opts) {
     else setTimeout(() => { root.hidden = false; render(); requestAnimationFrame(() => root.classList.add('on')); root.querySelector('.cfg-scroll').scrollTop = 0; }, 380);
     if (mode === 'room') opts.onRoom(ORDER[room], room);
     if (mode === 'final') opts.onAssemble([...st.on], st.business);
-    return prevRec;
   }
 
   root.addEventListener('click', (e) => {
@@ -138,15 +133,15 @@ export function configurator(opts) {
     if (b.dataset.room !== undefined) { go('room', +b.dataset.room); return; }
     if (b.dataset.final !== undefined) { go('final'); return; }
     if (b.dataset.dept) { onGo(b.dataset.dept, summary()); return; }
-    if (b.dataset.skip !== undefined) { onSkip(); }
+    if (b.classList.contains('cfg-skip')) { onSkip(); }
   });
   function toggle(id) {
     const before = recommend(), on = !st.on.has(id);
     on ? st.on.add(id) : st.on.delete(id);
     opts.onToggle(id, on);
-    const btn = root.querySelector(`[data-f="${id}"]`); if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); }
-    const foot = root.querySelector('.rec'); if (foot) { foot.outerHTML = recBox(foot.classList.contains('compact')); }
-    if (recommend() !== before) { const r = root.querySelector('.rec'); r?.classList.add('bump'); }
+    const sr = root.querySelector(`[data-f="${id}"]`); if (sr) sr.setAttribute('aria-pressed', on);
+    const foot = root.querySelector('.rec'); if (foot) foot.outerHTML = recBox(foot.classList.contains('compact'));
+    if (recommend() !== before) root.querySelector('.rec')?.classList.add('bump');
     onRecommend(recommend());
   }
   root.addEventListener('input', (e) => { if (e.target.id === 'cfgBiz') st.business = e.target.value; });
@@ -155,13 +150,13 @@ export function configurator(opts) {
     if (!f.reportValidity()) return;
     const btn = f.querySelector('[type=submit]'); btn.disabled = true; err.textContent = '';
     const data = { 'form-name': 'configuratore', sector: st.sector, business: st.business, name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), notes: f.notes.value.trim(),
-      features: [...st.on].map((id) => F.find((x) => x.id === id)?.label).join(', '), package: P[recommend()].name, consent: 'sì', 'bot-field': '' };
+      features: [...st.on].map((id) => F.find((x) => x.id === id)?.label).join(', '), package: P[recommend()].name, consent: 'sì', lang, 'bot-field': '' };
     try {
       const r = await fetch('/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data).toString() });
       if (!r.ok) throw new Error(r.status);
       st.sent = true; st.name = data.name; render();
     } catch {
-      btn.disabled = false; err.textContent = 'Invio non riuscito. Riprova tra poco, oppure continua senza inviare.';
+      btn.disabled = false; err.textContent = t('sendErr');
     }
   });
   opts.picker?.((id) => { if (st.mode === 'room' && F.find((f) => f.id === id)?.pkg === ORDER[st.room]) toggle(id); });
@@ -172,9 +167,12 @@ export function configurator(opts) {
       root.hidden = false;
       if (initial && !st.started) { st.started = true; for (const id of ['pages', 'contact']) { st.on.add(id); opts.onToggle(id, true, true); } }
       if (st.mode === 'room') opts.onRoom(ORDER[st.room], st.room);
+      if (st.mode === 'final') st.mode = 'room';
       render(); requestAnimationFrame(() => root.classList.add('on'));
     },
     close() { root.classList.remove('on'); root.hidden = true; onRecommend(null); },
+    // la guida delle sale segue la postazione: x, y in pixel sullo schermo
+    anchor(x, y) { if (st.mode === 'room') { root.style.left = `${x}px`; root.style.top = `${y}px`; } else { root.style.left = ''; root.style.top = ''; } },
     summary, mode: () => st.mode,
     proposal() { st.mode = 'final'; root.hidden = false; render(); requestAnimationFrame(() => root.classList.add('on')); root.querySelector('.cfg-scroll').scrollTop = 0; },
   };

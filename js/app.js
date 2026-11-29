@@ -11,6 +11,7 @@ import { PALETTE, C } from './palette.js';
 import { buildV, buildTunnel } from './vgeometry.js';
 import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, upgradeTexturesHD } from './world.js';
 import { detectQuality } from './quality.js';
+import { t, tr, lang, locale, LANGS } from './i18n.js';
 import { CameraRig } from './camera.js';
 import { Sound } from './audio.js';
 import { configurator } from './configurator.js';
@@ -67,6 +68,12 @@ const store = {
   on(f) { this.subs.push(f); },
 };
 window.vitralia = { store, quality: Q };
+document.documentElement.lang = lang;
+for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+for (const b of document.querySelectorAll('.langs [data-lang]')) {
+  b.setAttribute('aria-pressed', b.dataset.lang === lang);
+  b.addEventListener('click', () => { if (b.dataset.lang === lang) return; try { localStorage.setItem('vitralia-lang', b.dataset.lang); } catch (e) {} const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lang); location.href = u.toString(); });
+}
 const ROOMS_VISIBLE = new Set(['INITIAL', 'INTRO', 'PORTAL', 'LAB_EXTERIOR', 'FEATURE_SELECTION', 'PREVIEW_FLIGHT']);
  // utile per i test
 
@@ -79,9 +86,9 @@ if (live) {
   catch { bookingOff = true; } // il backend non risponde: si può visitare tutto, ma non prenotare
 }
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
-for (const p of Object.values(cfg.packages)) p.priceLabel = p.price == null ? 'Su richiesta' : `${p.from ? 'Da ' : ''}CHF ${fmt(p.price)}`;
+for (const [k, p] of Object.entries(cfg.packages)) { p.name = tr('packages', k, 'name', p.name); p.desc = tr('packages', k, 'desc', p.desc); p.priceLabel = p.price == null ? t('onRequest') : `${p.from ? t('from') + ' ' : ''}CHF ${fmt(p.price)}`; }
 const deposit = (p) => (p.price == null ? null : Math.round((p.price * cfg.depositPercent) / 100));
-const dfmt = new Intl.DateTimeFormat('it-CH', { day: 'numeric', month: 'short', year: 'numeric' });
+const dfmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 const date = (s) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? dfmt.format(new Date(s + 'T12:00:00')) : s || '—');
 
 // ================= renderer =================
@@ -204,7 +211,7 @@ function fitPass() {
 
 // Finale: il sito in orbita, la scia blu-verde acqua.
 const panel = new THREE.Group(); panel.visible = false; scene.add(panel); window.vitralia.panel = panel; window.vitralia.cam = cam; window.vitralia.rk = rk; window.vitralia.rig = rig; window.vitralia.space = space; window.vitralia.scene = scene; window.vitralia.moon = moon;
-const panelFace = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 9.1), new THREE.MeshBasicMaterial({ map: siteScreen(PALETTE.azure, 'Il tuo sito'), toneMapped: false, transparent: true, opacity: 0.95 }));
+const panelFace = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 9.1), new THREE.MeshBasicMaterial({ map: siteScreen(PALETTE.azure, t('yourSite')), toneMapped: false, transparent: true, opacity: 0.95 }));
 {
   const glass = new THREE.Mesh(new RoundedBoxGeometry(16, 10.4, 0.5, 5, 0.9), mobile ? new THREE.MeshPhysicalMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.25, clearcoat: 1, envMapIntensity: 1.5, depthWrite: false }) : mats.heroGlass.clone());
   panelFace.position.z = 0.27; panel.add(glass, panelFace);
@@ -223,7 +230,9 @@ const dust = (() => {
     fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vec3(.75,.88,1.),a*.55*(1.-d*2.));}' });
   const d = new THREE.Points(g, m); d.frustumCulled = false; d.visible = false; scene.add(d); return d;
 })();
-comet.visible = false; scene.add(comet); window.vitralia.comet = comet;
+comet.visible = false; scene.add(comet);
+const impact = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6),
+  map: canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, 'rgba(210,255,248,.95)'); g.addColorStop(0.35, 'rgba(63,224,204,.55)'); g.addColorStop(0.7, 'rgba(35,146,210,.18)'); g.addColorStop(1, 'rgba(35,146,210,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }) })); impact.visible = false; scene.add(impact); window.vitralia.impact = impact; // il lampo dove il razzo cade sull'Europa window.vitralia.comet = comet;
 space.orbit.material.color = new THREE.Color(PALETTE.teal).multiplyScalar(2.2);
 space.orbit.visible = false;
 
@@ -244,7 +253,7 @@ function dock(items) {
   ui.dock.classList.add('on');
 }
 const sound = new Sound();
-$('#sound').addEventListener('click', (e) => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? 'Audio on' : 'Audio'; });
+$('#sound').addEventListener('click', (e) => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? t('audioOn') : t('audio'); });
 
 // ================= scelta con il puntatore =================
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -276,7 +285,7 @@ function intro() {
   rig.set(P([0, ANCHOR_Y + 1.2, 46], [0, 0.6, 0], 44));
   rig.fly(P([0, ANCHOR_Y, V_DEPTH], [0, 0.55, 0], 46), { dur: 6.5, ease: (x) => 1 - Math.pow(1 - x, 3) });
   lab.lab.visible = false; // la Luna c'è sempre: è la nebbia della distanza a farla emergere dal buio mentre ci si avvicina
-  setTimeout(() => { if (store.state === 'INTRO') dock([{ html: 'Entra nella V', on: enter }]); }, reduce ? 300 : 2600);
+  setTimeout(() => { if (store.state === 'INTRO') dock([{ html: t('enterV'), on: enter }]); }, reduce ? 300 : 2600);
 }
 // 2 - portale e tunnel
 function enter() {
@@ -284,8 +293,8 @@ function enter() {
   dock(null); say(null); store.go('PORTAL'); sound.tunnel();
   rig.breath = 0;
   rig.path(journey, {
-    dur: reduce ? 9 : 15, lookAhead: 0.03, endPose: OVER, blendFrom: 0.78,
-    speed: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2) * 0.985 + k * 0.015,
+    dur: reduce ? 7 : 10, lookAhead: 0.035, endPose: OVER, blendFrom: 0.8,
+    speed: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2), // lenta nella V, rapidissima nel tunnel, morbida all'arrivo
     onProgress: (u) => {
       const z = cam.position.z;
       V.userData.body.visible = z > 0.6;
@@ -297,10 +306,10 @@ function enter() {
       V.visible = u < 0.5; tunnel.visible = u < uT1 + 0.08;
       const tk = Math.sin(Math.PI * clamp01((u - uT0 + 0.02) / (uT1 - uT0 + 0.04))), now = performance.now() / 1000;
       if (!reduce) {
-        cam.fov += (portraitNow() ? 9 : 15) * tk; cam.updateProjectionMatrix();
+        cam.fov += (portraitNow() ? 13 : 22) * tk; cam.updateProjectionMatrix();
         const roll = 0.045 * tk * Math.sin(now * 0.55); cam.up.set(Math.sin(roll), Math.cos(roll), 0);
       }
-      lens.uniforms.ca.value = (mobile ? 0.008 : 0.014) * tk;
+      lens.uniforms.ca.value = (mobile ? 0.01 : 0.02) * tk;
       tunnel.userData.uniforms.glow.value = 0.6 + 0.4 * tk;
     },
     onDone: arriveLab,
@@ -341,14 +350,15 @@ function toLobby() {
 // 4a - il configuratore: cosa serve al tuo business
 const portraitNow = () => innerWidth / innerHeight < 1;
 // la camera davanti alla postazione della sala: la lastra in alto, sotto il pannello delle scelte
-const roomPose = (k) => { const mid = rooms.midOf(k), pt = portraitNow(); return P(polar(pt ? 1.9 : 1.5, mid, pt ? 2.6 : 2.5).add(LAB), polar(6.9, mid, pt ? 0.35 : 1.35).add(LAB), 52); };
-let pickFn = null;
+const roomPose = (k) => { const mid = rooms.midOf(k), pt = portraitNow(); return P(polar(pt ? 1.6 : 1.4, mid, pt ? 2.4 : 2.3).add(LAB), polar(6.9, mid, pt ? 1.0 : 1.55).add(LAB), 52); };
+let pickFn = null, curRoom = null;
 const conf = configurator({
   cfg, slots, slotsAreDemo, fmt, reduce, rooms: ROOMS, order: ROOM_ORDER,
   onRecommend: (k) => { glow.card = k; },
   onToggle: (id, on, silent) => { rooms.set(id, on, silent); if (on && !silent) sound.chime(1175); },
   picker: (fn) => { pickFn = fn; },
   onRoom: (k) => {
+    curRoom = k;
     const fromOrbit = store.state === 'PREVIEW_FLIGHT'; if (fromOrbit) { backToLab(); store.go('FEATURE_SELECTION'); }
     rooms.hideAssembly(); glow.dept = k; showCards(false); sound.whoosh();
     picks = rooms.picks().filter((p) => rooms.tiles[p.id].k === k).map((p) => ({ obj: p.obj, on: () => pickFn?.(p.id) }));
@@ -356,7 +366,7 @@ const conf = configurator({
   },
   onAssemble: (ids, name) => {
     picks = []; glow.dept = null; showCards(false); sound.whoosh();
-    rig.fly(P(L(0, 2.5, 10.5), L(0, 2.3, 2.0), 50), { dur: reduce ? 1 : 2.2, via: [L(0, 3.6, 4)], onDone: () => { rooms.assemble(ids, name); sound.chime(784); say('Il tuo sito è pronto. Ora lo facciamo decollare.', 3800); rig.fly(P(L(0, 2.35, 7.2), L(0, 2.3, 2.0), 50), { dur: 3.4, onDone: () => previewFlight(name) }); } });
+    rig.fly(P(L(0, 2.5, 10.5), L(0, 2.3, 2.0), 50), { dur: reduce ? 1 : 2.2, via: [L(0, 3.6, 4)], onDone: () => { rooms.assemble(ids, name); sound.chime(784); say(t('siteReady'), 3800); rig.fly(P(L(0, 2.35, 7.2), L(0, 2.3, 2.0), 50), { dur: 3.4, onDone: () => previewFlight(name) }); } });
   },
   onGo: (k, req) => { store.ctx.request = req; conf.close(); rooms.hideAssembly(); const o = store.state === 'PREVIEW_FLIGHT'; if (o) backToLab(); openDept(k, o ? { dur: reduce ? 2 : 7, via: returnVia() } : null); },
   onSkip: () => { store.ctx.request = conf.summary(); conf.close(); rooms.hideAssembly(); glow.dept = null; const o = store.state === 'PREVIEW_FLIGHT'; if (o) backToLab(); if (store.go('DEPARTMENT_SELECTION')) { rig.fly(LOBBY(), o ? { dur: reduce ? 2 : 6, via: returnVia(), onDone: lobbyReady } : { dur: 2.4, via: [L(0, 3.4, 4)], onDone: lobbyReady }); showCards(true); } },
@@ -364,9 +374,9 @@ const conf = configurator({
 function openConfig() { if (!store.go('FEATURE_SELECTION')) return; picks = []; dock(null); say(null); tagAt(null); showCards(false); conf.open(); }
 function lobbyReady() {
   showCards(true);
-  say('Scegli il tuo reparto.');
+  say(t('chooseDept'));
   const items = KEYS.map((k) => ({ html: `${cfg.packages[k].name} <small>${cfg.packages[k].priceLabel}</small>`, label: `${cfg.packages[k].name}, ${cfg.packages[k].priceLabel}: ${cfg.packages[k].desc}`, on: () => openDept(k), hover: (v) => hoverCard(k, v) }));
-  items.push({ html: 'Le tue funzionalità', cls: 'back', on: openConfig });
+  items.push({ html: t('yourFeatures'), cls: 'back', on: openConfig });
   dock(items);
   picks = KEYS.map((k) => ({ obj: cards[k].hit, on: () => openDept(k), hover: (v) => hoverCard(k, v) }));
 }
@@ -396,14 +406,14 @@ function openDept(k, path) {
 let seatFocus = null;
 function seatsReady(k) {
   if (store.state !== 'WORKSTATION_SELECTION') store.go('WORKSTATION_SELECTION');
-  say(bookingOff ? 'Prenotazioni momentaneamente non disponibili.' : 'Scegli la tua postazione.');
+  say(bookingOff ? t('bookingOff') : t('chooseSeat'));
   const list = lab.seats[k];
-  const info = (s) => (s.slot.status === 'free' ? `Libera · avvio ${date(s.slot.start)}` : 'Occupata');
+  const info = (s) => (s.slot.status === 'free' ? t('freeStart', { d: date(s.slot.start) }) : t('occupied'));
   const items = list.map((s) => ({
     html: `<span class="dot"></span>${s.slot.id}`, cls: s.slot.status === 'free' && !bookingOff ? '' : 'busy', disabled: s.slot.status !== 'free' || bookingOff,
-    label: `Postazione ${s.slot.id}: ${info(s)}`, on: () => chooseSeat(s), hover: (v) => hoverSeat(s, v, info(s)),
+    label: `${t('seat')} ${s.slot.id}: ${info(s)}`, on: () => chooseSeat(s), hover: (v) => hoverSeat(s, v, info(s)),
   }));
-  items.push({ html: 'Reparti', cls: 'back', on: backToLobby });
+  items.push({ html: t('departments'), cls: 'back', on: backToLobby });
   dock(items);
   picks = list.map((s) => ({ obj: s.hit, disabled: s.slot.status !== 'free' || bookingOff, on: () => chooseSeat(s), hover: (v) => hoverSeat(s, v, info(s)) }));
 }
@@ -418,7 +428,7 @@ function chooseSeat(s) {
     dur: 3.4, via: [s.g.localToWorld(new THREE.Vector3(2.3, 2.6, 3.4)), s.g.localToWorld(new THREE.Vector3(0.9, 1.8, 1.9))], lookVia: [s.g.localToWorld(new THREE.Vector3(0, 0.9, 0))],
     onDone: async () => {
       seatActive = s; seatScreenOld = s.scr.material.map;
-      s.scr.material.map = siteScreen(DEPTS[k].color.getStyle(), 'Il tuo sito'); sound.chime(988);
+      s.scr.material.map = siteScreen(DEPTS[k].color.getStyle(), t('yourSite')); sound.chime(988);
       await sleep(reduce ? 300 : 1300);
       if (store.state !== 'BOARDING_PASS') return;
       rig.fly(P(s.g.localToWorld(new THREE.Vector3(0, 1.85, 3.1)), s.g.localToWorld(new THREE.Vector3(0, 1.15, -0.3)), 50), { dur: 1.8, onDone: passOn });
@@ -434,13 +444,13 @@ function passOn() {
   $('#fPrice').textContent = p.priceLabel;
   const dep = deposit(p); $('#fDeposit').textContent = dep == null ? '—' : `${p.from ? 'Da ' : ''}CHF ${fmt(dep)}`;
   $('#demoNote').hidden = !slotsAreDemo;
-  const req = store.ctx.request, fl = req?.features?.map((id) => cfg.features.find((f) => f.id === id)?.label).filter(Boolean) || [];
-  $('#fFeat').hidden = !fl.length; $('#fFeat').textContent = fl.length ? `Il tuo sito: ${fl.join(' · ')}` : '';
-  $('#passShot').src = siteScreen(DEPTS[k].color.getStyle(), 'Il tuo sito').image.toDataURL();
+  const req = store.ctx.request, fl = req?.features?.map((id) => { const f = cfg.features.find((x) => x.id === id); return f && tr('features', id, 'label', f.label); }).filter(Boolean) || [];
+  $('#fFeat').hidden = !fl.length; $('#fFeat').textContent = fl.length ? t('yourSiteList', { l: fl.join(' · ') }) : '';
+  $('#passShot').src = siteScreen(DEPTS[k].color.getStyle(), t('yourSite')).image.toDataURL();
   const go = $('#go');
-  go.querySelector('.t span').textContent = p.price == null ? 'Richiedi un incontro' : 'Prendi il volo';
-  go.querySelector('small').textContent = p.price == null ? 'Prezzo e tempi si definiscono insieme' : "Paga l'acconto e avvia il tuo progetto";
-  const up = $('#upgrade'); up.textContent = k === 'start' || k === 'business' ? 'Passa a Premium' : 'Cambia reparto';
+  go.querySelector('.t span').textContent = p.price == null ? t('meet') : t('go');
+  go.querySelector('small').textContent = p.price == null ? t('meetSub') : t('goSub');
+  const up = $('#upgrade'); up.textContent = k === 'start' || k === 'business' ? t('toPremium') : t('changeDept');
   ui.pass.hidden = false; requestAnimationFrame(() => { fitPass(); passSlab.visible = true; ui.pass.classList.add('on'); go.focus({ preventScroll: true }); });
 }
 function passOff() { ui.pass.classList.remove('on'); ui.pass.hidden = true; passSlab.visible = false; }
@@ -453,26 +463,26 @@ $('#go').addEventListener('click', () => {
   const { dept: k } = store.ctx, p = cfg.packages[k], dep = deposit(p);
   const payGo = $('#payGo');
   if (p.price == null) {
-    $('#payT').textContent = 'Progetto su misura';
-    $('#payTxt').textContent = 'Per i progetti speciali prezzo, tempi e postazione si definiscono insieme. Nessun acconto ora.';
-    $('#payAmt').textContent = 'Su richiesta';
+    $('#payT').textContent = t('customTitle');
+    $('#payTxt').textContent = t('customTxt');
+    $('#payAmt').textContent = t('onRequest');
     const mail = cfg.contactEmail;
-    payGo.hidden = !mail; payGo.querySelector('span').textContent = 'Scrivici';
+    payGo.hidden = !mail; payGo.querySelector('span').textContent = t('writeUs');
     payGo.onclick = () => { location.href = `mailto:${mail}?subject=${encodeURIComponent('Progetto su misura')}`; };
-    $('#payFine').textContent = mail ? '' : 'Contatto non ancora configurato.';
+    $('#payFine').textContent = mail ? '' : t('noContact');
   } else if (!live) {
-    $('#payT').textContent = 'Modalità dimostrativa';
-    $('#payTxt').textContent = 'I pagamenti non sono ancora attivi su questo sito: nessun addebito e nessuna prenotazione. Puoi vedere come prosegue il viaggio.';
+    $('#payT').textContent = t('demoTitle');
+    $('#payTxt').textContent = t('demoTxt');
     $('#payAmt').textContent = `CHF ${fmt(dep)}`;
-    payGo.hidden = false; payGo.querySelector('span').textContent = 'Guarda il lancio (demo)';
+    payGo.hidden = false; payGo.querySelector('span').textContent = t('demoBtn');
     payGo.onclick = () => { closePay(); launch({ demoPreview: true }); };
-    $('#payFine').textContent = "In produzione l'acconto si paga su Stripe (carta o TWINT) e il lancio parte solo dopo la conferma del pagamento.";
+    $('#payFine').textContent = t('demoFine');
   } else {
-    $('#payT').textContent = 'Avvia il tuo progetto';
-    $('#payTxt').textContent = `Acconto del ${cfg.depositPercent}% su una pagina di pagamento sicura Stripe. La postazione resta riservata per 30 minuti.`;
+    $('#payT').textContent = t('liveTitle');
+    $('#payTxt').textContent = t('liveTxt', { p: cfg.depositPercent });
     $('#payAmt').textContent = `CHF ${fmt(dep)}`;
-    payGo.hidden = false; payGo.querySelector('span').textContent = "Paga l'acconto";
-    payGo.onclick = checkout; $('#payFine').textContent = 'Carta o TWINT. Il volo parte quando il pagamento è confermato.';
+    payGo.hidden = false; payGo.querySelector('span').textContent = t('payBtn');
+    payGo.onclick = checkout; $('#payFine').textContent = t('payFine');
   }
   ui.pay.hidden = false; payGo.focus();
 });
@@ -483,11 +493,11 @@ addEventListener('keydown', (e) => {
   if (store.state === 'INTRO' && ['ArrowDown', ' ', 'Enter', 'PageDown'].includes(e.key) && document.activeElement === document.body) enter();
 });
 async function checkout() {
-  const btn = $('#payGo'); btn.disabled = true; $('#payFine').textContent = 'Verifica della disponibilità…';
+  const btn = $('#payGo'); btn.disabled = true; $('#payFine').textContent = t('checking');
   try {
     const r = await fetch(`${cfg.api}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dept: store.ctx.dept, slotId: store.ctx.slot.id, features: store.ctx.request?.features || [], sector: store.ctx.request?.sector || '' }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.url) throw new Error(j.error || 'Pagamento non disponibile in questo momento.');
+    if (!r.ok || !j.url) throw new Error(j.error || t('payUnavailable'));
     location.href = j.url; // pagina Stripe; il ritorno porta ?session_id=…
   } catch (err) { $('#payFine').textContent = err.message; btn.disabled = false; }
 }
@@ -497,13 +507,13 @@ const ROCKET_VIEW = () => P(L(12, 3.5, 36), L(31, 7.5, 7), 44);
 // prima dell'acquisto: il sito appena assemblato decolla e arriva in orbita, poi in orbita arriva la proposta
 function previewFlight(name) {
   if (!store.go('PREVIEW_FLIGHT')) return;
-  panelFace.material.map = siteScreen(PALETTE.azure, name || 'Il tuo sito'); panelFace.material.needsUpdate = true;
+  panelFace.material.map = siteScreen(PALETTE.azure, name || t('yourSite')); panelFace.material.needsUpdate = true;
   flyToPad({ preview: true });
 }
 // dall'orbita al laboratorio: si torna giù verso la Luna e si rientra dall'ingresso
 const returnVia = () => [cam.position.clone().add(new THREE.Vector3(0, 60, 220)), new THREE.Vector3(10, 260, -1700), L(0, 120, 260), L(0, 14, R_LAB + 30), L(0, 3.4, R_LAB + 4), L(0, 3.0, 9)];
 function backToLab() {
-  fx = null; hideFinal(); trail.visible = false; panel.visible = false; comet.visible = false; dust.visible = false;
+  fx = null; impact.visible = false; hideFinal(); trail.visible = false; panel.visible = false; comet.visible = false; dust.visible = false;
   const R = rk.rocket; rk.group.add(R); R.position.set(0, 0.5, 0); R.quaternion.identity(); R.scale.setScalar(1); R.visible = true;
   rk.flameMat.uniforms.k.value = 0; rk.engineLight.intensity = 0; for (const sm of rk.smoke) sm.s.material.opacity = 0;
   lab.lab.visible = true; renderer.setClearColor(0x1b2a47); rig.breath = 1; say(null);
@@ -528,14 +538,29 @@ function finale() {
   const portrait = innerWidth / innerHeight < 1;
   return { end, f, right, up, portrait, at: end.p.clone().addScaledVector(f, 80).addScaledVector(right, portrait ? 0 : 42).addScaledVector(up, portrait ? 31 : 4) };
 }
+// l'Europa nell'inquadratura finale: un raggio dalla camera finale verso la parte bassa dello schermo incontra la Terra
+function europe(F) {
+  const c = new THREE.PerspectiveCamera(F.end.fov, innerWidth / innerHeight, 1, 20000); c.position.copy(F.end.p); c.lookAt(F.end.t); c.updateMatrixWorld();
+  const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(F.portrait ? 0.04 : 0.08, F.portrait ? -0.62 : -0.74), c);
+  const hit = r.ray.intersectSphere(new THREE.Sphere(EARTH.c.clone(), EARTH.r), new THREE.Vector3());
+  return hit || EARTH.c.clone().add(new THREE.Vector3(0, EARTH.r, 0));
+}
+// il tratto finale: il razzo sale davanti alla camera, poi scende in picchiata e cade sull'Europa
+function diveTo(F) {
+  const hit = europe(F), n = hit.clone().sub(EARTH.c).normalize();
+  F.impact = hit; F.normal = n;
+  const p5 = F.end.p.clone().addScaledVector(F.f, 170).addScaledVector(F.right, F.portrait ? -20 : -45).addScaledVector(F.up, F.portrait ? 40 : 30);
+  const top = p5.clone().lerp(hit, 0.45).addScaledVector(n, 170);
+  return [p5, top, hit.clone().addScaledVector(n, 70), hit.clone().addScaledVector(n, 2)];
+}
 function ignite(preview) {
-  say(preview ? 'Il tuo sito decolla.' : store.ctx.demoPreview ? 'Anteprima: decollo.' : 'Decollo.', 2500); sound.engine(); rig.breath = 0; rig.move = null;
+  say(preview ? t('takeoffYour') : store.ctx.demoPreview ? t('takeoffDemo') : t('takeoff'), 2500); sound.engine(); rig.breath = 0; rig.move = null;
   const R = rk.rocket; scene.attach(R); // il razzo lascia la rampa: da qui vive nel mondo
   const start = R.position.clone(), F = finale();
   // la rotta: sale in verticale, si inclina verso la Terra e la raggiunge in orbita (la Terra resta sempre davanti, dietro al razzo)
   const route = new THREE.CatmullRomCurve3([start, start.clone().add(new THREE.Vector3(0, 40, 0)), start.clone().add(new THREE.Vector3(-4, 135, -55)), start.clone().add(new THREE.Vector3(-14, 290, -430)),
     new THREE.Vector3(10, 120, -1900), F.end.p.clone().addScaledVector(F.f, 150).addScaledVector(F.right, F.portrait ? -25 : -60).addScaledVector(F.up, F.portrait ? -45 : -38),
-    F.end.p.clone().addScaledVector(F.f, 420).addScaledVector(F.right, 25).addScaledVector(F.up, 70), F.end.p.clone().addScaledVector(F.f, 1300).addScaledVector(F.right, 70).addScaledVector(F.up, 300), F.end.p.clone().addScaledVector(F.f, 3200).addScaledVector(F.right, 140).addScaledVector(F.up, 820)], false, 'centripetal');
+    ...diveTo(F)], false, 'centripetal');
   trail.geometry.dispose(); trail.geometry = new THREE.TubeGeometry(route, 900, 0.2, 8, false); trail.visible = true; trail.material.uniforms.r.value = 0; trail.material.uniforms.dim.value = 1;
   panel.position.copy(F.at); panel.lookAt(F.end.p); if (!F.portrait) panel.rotateY(-0.3); panel.userData.y0 = panel.position.y; panel.scale.setScalar(0.001);
   fx = { t0: performance.now() / 1000, camFrom: cam.position.clone(), lookFrom: rig.look.clone(), route, F, o0: cam.position.clone().sub(start), o1: F.end.p.clone().sub(F.at), T: reduce ? 8 : 16, preview };
@@ -573,11 +598,13 @@ function tickLaunch(now) {
   // il razzo arriva e diventa il sito in orbita
   if (u >= 1 && !fx.arrived) {
     fx.arrived = now; say(null);
-    if (fx.preview) { setTimeout(() => showFinal(true), reduce ? 200 : 900); setTimeout(() => { if (store.state === 'PREVIEW_FLIGHT') { hideFinal(); conf.proposal(); } }, reduce ? 2500 : 7500); }
-    else { store.go('ORBIT'); setTimeout(() => showFinal(false), reduce ? 200 : 900); }
+    impact.position.copy(fx.F.impact).addScaledVector(fx.F.normal, 6); impact.visible = true; impact.userData.t0 = now; sound.chime(660);
+    if (fx.preview) { showFinal(true); setTimeout(() => { if (store.state === 'PREVIEW_FLIGHT') { hideFinal(); conf.proposal(); } }, reduce ? 2500 : 6000); }
+    else { store.go('ORBIT'); showFinal(false); }
   }
   // il razzo si allontana e svanisce nello spazio
-  R.visible = u < 0.99; R.scale.setScalar(1 + 2.5 * smooth((u - 0.6) / 0.4)); // da lontano resta visibile come un punto di luce fino all'ultimo
+  R.visible = u < 0.995; R.scale.setScalar(1 + 1.6 * smooth((u - 0.6) / 0.4)); // da lontano resta visibile fino all'impatto
+  if (impact.visible) { const d = now - impact.userData.t0, a = Math.max(0, 1 - d / 1.4); impact.scale.setScalar(d < 1.4 ? 60 + 260 * Math.sqrt(d / 1.4) : 70 + 8 * Math.sin(now * 2.5)); impact.material.opacity = d < 1.4 ? 0.55 + 0.45 * a : 0.55 + 0.25 * Math.sin(now * 2.5); } // lampo dell'impatto, poi il sito resta acceso sull'Europa
   if (fx.arrived) trail.material.uniforms.dim.value = Math.max(0.45, 1 - (now - fx.arrived) * 0.3);
   // il bagliore del motore: da lontano il razzo resta un punto di luce che sale e si spegne
   const dist = cam.position.distanceTo(R.position);
@@ -589,7 +616,7 @@ const drift = (d) => (reduce ? new THREE.Vector3() : new THREE.Vector3(Math.sin(
 function flash(now) { fx.flashT = now; sound.chime(660); }
 function showFinal(preview) {
   renderer.setClearColor(0x000000);
-  ui.final.querySelector('.orbit-title').innerHTML = 'IL TUO SITO<br>È IN <span class="hl">ORBITA.</span>';
+  ui.final.querySelector('.orbit-title').innerHTML = `${t('orbitA')}<br>${t('orbitB')} <span class="hl">${t('orbitC')}</span>`;
   for (const el of ui.final.querySelectorAll('.orbit-brand, .orbit-claim')) el.textContent = el.textContent;
   ui.final.querySelector('.demo')?.remove(); $('#again').hidden = !!preview;
   // ogni lettera entra da sola, poi il blocco galleggia
@@ -597,7 +624,7 @@ function showFinal(preview) {
     let i = 0; const wrap = (node) => { for (const n of [...node.childNodes]) { if (n.nodeType === 3) { const frag = document.createDocumentFragment(); for (const part of n.textContent.split(/(\s+)/)) { if (!part) continue; if (/^\s+$/.test(part)) { frag.append(part); continue; } const w = document.createElement('span'); w.className = 'w'; for (const ch of part) { const sp = document.createElement('span'); sp.className = 'ch'; sp.textContent = ch; sp.style.setProperty('--i', i++); w.append(sp); } frag.append(w); } n.replaceWith(frag); } else if (n.nodeName !== 'BR') wrap(n); } };
     wrap(el);
   });
-  if (!preview && store.ctx.demoPreview) ui.final.querySelector('.orbit-claim').insertAdjacentHTML('afterend', '<p class="demo">Anteprima dimostrativa: nessun ordine è stato creato.</p>');
+  if (!preview && store.ctx.demoPreview) ui.final.querySelector('.orbit-claim').insertAdjacentHTML('afterend', `<p class="demo">${t('demoOrder')}</p>`);
   ui.final.hidden = false; requestAnimationFrame(() => ui.final.classList.add('on'));
 }
 $('#again').addEventListener('click', () => { location.href = location.pathname; });
@@ -608,12 +635,12 @@ async function returnFromStripe() {
   if (!sid) return false;
   history.replaceState(null, '', location.pathname);
   V.visible = tunnel.visible = false; lab.lab.visible = moon.visible = moon.userData.rocks.visible = true; setMoon(1);
-  renderer.setClearColor(0x1b2a47); rig.set(ROCKET_VIEW()); say('Verifica del pagamento…');
+  renderer.setClearColor(0x1b2a47); rig.set(ROCKET_VIEW()); say(t('verifying'));
   try {
     const r = await fetch(`${cfg.api}/order?session_id=${encodeURIComponent(sid)}`, { cache: 'no-store' }), j = await r.json();
     if (j.paid) { say(null); launch({ paid: true, dept: j.dept, slot: { id: j.slotId } }); return true; }
-    say('Il pagamento non risulta confermato. Nessun addebito definitivo.');
-  } catch { say('Non riusciamo a verificare il pagamento. Ti scriveremo noi per confermare.'); }
+    say(t('notConfirmed'));
+  } catch { say(t('cantVerify')); }
   return false;
 }
 
@@ -654,6 +681,10 @@ function frame() {
   } else for (const k of KEYS) for (const s of lab.seats[k]) if (s.halo.material.opacity) s.halo.material.opacity = 0;
   for (const w of lab.walkers) { const a = now * 0.18 + w.userData.ph; w.position.set(Math.cos(a) * 2.6, 0.31, Math.sin(a) * 2.6 - 1.8); w.rotation.y = -a; }
   space.earth.rotation.y += dt * 0.004; space.earth.userData.city.rotation.y = space.earth.rotation.y;
+  if (store.state === 'FEATURE_SELECTION' && conf.mode() === 'room' && curRoom) {
+    const v = rooms.stations[curRoom].g.localToWorld(new THREE.Vector3(0, 0.5, 0.5)).project(cam), el = $('#cfg'), hh = el.offsetHeight || 220;
+    conf.anchor(((v.x + 1) / 2) * innerWidth, Math.min(((1 - v.y) / 2) * innerHeight + 6, innerHeight - hh - 12));
+  }
   rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); // il cielo è infinitamente lontano dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0);
   if (ui.tag._w) placeTag();
   composer.render(dt);
