@@ -49,6 +49,15 @@ Il passaggio a `LAUNCH` viene rifiutato se il pagamento non è confermato. L'uni
 - Una riserva scaduta (sessione Stripe scaduta) libera la postazione.
 - Un eventuale doppio pagamento viene salvato in `conflict/…` e va gestito a mano con un rimborso.
 
+## Compilazione
+
+Il sito carica `js/app.bundle.js`, la versione compilata dei moduli in `js/`, compatibile anche con browser meno recenti (Chrome 64+, Safari 12+). Dopo ogni modifica ai file in `js/` va rigenerata:
+
+```
+npm install
+npm run build
+```
+
 ## Prova in locale
 
 `python3 -m http.server` nella cartella apre la versione demo. Per le funzioni serve `netlify dev`.

@@ -14,6 +14,9 @@ import { Sound } from './audio.js';
 import { configurator } from './configurator.js';
 import { buildRooms, ROOMS, ROOM_ORDER } from './rooms.js';
 
+// tutto il sito vive in una funzione asincrona: i browser meno recenti non accettano "await" fuori da una funzione
+(async function main() {
+
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -662,3 +665,4 @@ if (!live && new URLSearchParams(location.search).get('scena') === 'lancio') { V
 if (!paidReturn && store.state === 'INITIAL') intro();
 requestAnimationFrame(frame);
 setTimeout(() => { $('#loading').style.opacity = 0; setTimeout(() => ($('#loading').hidden = true), 800); }, 5000); // di riserva: normalmente sparisce al primo fotogramma
+})().catch((e) => { if (!/WebGL non disponibile/.test(String(e && e.message))) window.__vitraliaError?.('Errore: ' + ((e && e.message) || e)); });

@@ -4,8 +4,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:15px/1.5 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
-.bar{position:fixed;inset:0 0 auto;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px));pointer-events:none}
+#gl{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.bar{position:fixed;top:0;right:0;left:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px));pointer-events:none}
 .bar>*{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:10px;font-weight:500;font-size:12px;letter-spacing:.38em}
 .tools{display:flex;gap:4px}
@@ -60,12 +60,12 @@ html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:1
 .pill:hover{background:rgba(255,255,255,.12)}.pill:focus-visible{outline:2px solid #8fc0ff;outline-offset:3px}
 .sheet .btn{justify-content:center;color:#fff;background:var(--blue);box-shadow:none;border-radius:999px}
 /* pagamento */
-.ov{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(2,5,14,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:16px}
+.ov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:8;display:grid;place-items:center;background:rgba(2,5,14,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:16px}
 .sheet{width:min(440px,100%);background:#f6f8fc;color:var(--navy);border-radius:26px;padding:30px;display:grid;gap:12px;box-shadow:0 40px 120px rgba(0,0,0,.5)}
 .sheet h2{margin:0;font-weight:500;font-size:22px}.sheet p{margin:0;color:#4b5563}.sheet .amt{font-size:38px;font-weight:300;letter-spacing:-.02em}
 .sheet .lnk{color:#4b5563}.sheet .small{font-size:12px;color:#6b7280}
 /* finale */
-#final{position:fixed;inset:0;z-index:4;display:grid;align-content:center;justify-items:center;text-align:center;pointer-events:none;padding:0 20px}
+#final{position:fixed;top:0;right:0;bottom:0;left:0;z-index:4;display:grid;align-content:center;justify-items:center;text-align:center;pointer-events:none;padding:0 20px}
 #final>*{opacity:0;transform:translateY(10px);transition:opacity 1.4s,transform 1.4s}
 #final .orbit-title{margin:0;font-weight:500;font-size:clamp(30px,4.8vw,58px);line-height:1.12;letter-spacing:.08em;color:#fff;text-shadow:0 0 30px rgba(47,140,255,.45)}
 #final .orbit-title .hl{color:#3fe0cc}
@@ -75,11 +75,11 @@ html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:1
 #final .orbit-claim{margin:18px 0 0;font-weight:300;font-size:12px;letter-spacing:.3em;color:var(--mute);transition-delay:.9s}
 #final #again{margin-top:26px;pointer-events:auto;transition-delay:1.6s}
 #final.on>*{opacity:1;transform:none}
-#nogl{position:fixed;inset:0;z-index:9;display:grid;place-items:center;align-content:center;gap:16px;padding:20px;background:var(--night);text-align:center}
+#nogl{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:grid;place-items:center;align-content:center;gap:16px;padding:20px;background:var(--night);text-align:center}
 #nogl img{max-width:min(900px,100%);border-radius:16px}
-#loading{position:fixed;inset:0;z-index:10;background:var(--night);display:grid;place-items:center;transition:opacity .8s}
+#loading{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10;background:var(--night);display:grid;place-items:center;transition:opacity .8s}
 #loading span{width:120px;height:1px;background:var(--line);position:relative;overflow:hidden}
-#loading span::after{content:"";position:absolute;inset:0;background:var(--grad);transform:translateX(-100%);animation:ld 1.4s ease-in-out infinite}
+#loading span::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:var(--grad);transform:translateX(-100%);animation:ld 1.4s ease-in-out infinite}
 @keyframes ld{to{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){#loading span::after{animation:none;transform:none}}
 /* finale animato: lettere che arrivano dallo spazio, poi tutto galleggia */

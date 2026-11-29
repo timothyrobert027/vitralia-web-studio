@@ -1,1 +1,14 @@
-{ "name": "vitralia-web-studio", "private": true, "type": "module", "dependencies": { "@netlify/blobs": "^8.1.0" } }
+{
+  "name": "vitralia-web-studio",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  },
+  "scripts": {
+    "build": "esbuild js/app.js --bundle --format=iife --alias:three=./js/vendor/three.module.js --target=chrome61,firefox60,safari12,edge79 --minify --legal-comments=none --outfile=js/app.bundle.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}
