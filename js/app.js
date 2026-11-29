@@ -586,7 +586,7 @@ function finale() {
 // l'orbita: un cerchio intorno alla Terra, inclinato verso la camera; il razzo ci entra da sinistra e la percorre all'infinito
 // piano dell'orbita: orizzontale sullo schermo, inclinato come un anello (il lato vicino passa davanti, sotto il globo)
 const ORB = (() => { const v = EARTH.c.clone().sub(ORBIT_CAM).normalize(), e1 = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(e1, v).normalize();
-  return { r: EARTH.r * 1.16, e1, e2: up.multiplyScalar(-0.42).addScaledVector(v, -0.91).normalize(), a0: rad(140), w: (Math.PI * 2) / 20 }; })();
+  return { r: EARTH.r * 1.16, e1, e2: up.multiplyScalar(-0.42).addScaledVector(v, -0.91).normalize(), a0: rad(112), w: (Math.PI * 2) / 20 }; })();
 const orbPoint = (a, v = new THREE.Vector3()) => v.copy(EARTH.c).addScaledVector(ORB.e1, ORB.r * Math.cos(a)).addScaledVector(ORB.e2, ORB.r * Math.sin(a));
 const orbTangent = (a, v = new THREE.Vector3()) => v.copy(ORB.e1).multiplyScalar(Math.sin(a)).addScaledVector(ORB.e2, -Math.cos(a)).normalize(); // verso di marcia: angolo decrescente
 const orbitRing = new THREE.Mesh(new THREE.TubeGeometry(new (class extends THREE.Curve { getPoint(t, v = new THREE.Vector3()) { return orbPoint(t * Math.PI * 2, v); } })(), 720, 9, 8, true),
@@ -598,7 +598,7 @@ orbitRing.visible = false; scene.add(orbitRing);
 function orbitEntry() {
   // arriva da sinistra lungo la tangente dell'orbita: entra davanti al globo già nel verso giusto (verso destra)
   const e = orbPoint(ORB.a0), d = orbTangent(ORB.a0);
-  return [e.clone().addScaledVector(d, -2200), e.clone().addScaledVector(d, -1100), e.clone().addScaledVector(d, -450), e];
+  return [e.clone().addScaledVector(d, -1100), e.clone().addScaledVector(d, -600), e.clone().addScaledVector(d, -250), e];
 }
 function ignite(preview) {
   say(preview ? t('takeoffYour') : store.ctx.demoPreview ? t('takeoffDemo') : t('takeoff'), 2500); sound.engine(); rig.breath = 0; rig.move = null;
@@ -629,13 +629,15 @@ function tickLaunch(now) {
   trail.material.uniforms.r.value = u;
   if (t > 2 && t < 3.2) R.position.x += Math.sin(now * 70) * 0.03; // vibrazione del motore
   // camera: dalla posizione a terra passa all'inseguimento; la distanza cresce con la velocità; all'arrivo si mette nell'inquadratura finale
-  const aim = _w.set(0, -260, -5000), away = _v.copy(pos).sub(aim).normalize();
-  const D = 26 + 40 * smooth(u * 3), chase = pos.clone().addScaledVector(away, D).add(new THREE.Vector3(0, 4 + 6 * smooth(u * 3), 0));
-  const fin = smooth((u - 0.5) / 0.22);
+  // la camera insegue il razzo restando dal lato da cui guarda l'inquadratura finale: il razzo si muove sempre nello stesso verso sullo schermo
+  const away = _v.copy(fx.F.end.p).sub(pos).normalize();
+  const D = 26 + 520 * smooth(u * 1.5), chase = pos.clone().addScaledVector(away, D).add(new THREE.Vector3(0, 4 + 10 * smooth(u * 3), 0));
+  const fin = smooth((u - 0.66) / 0.2); // il passaggio all'inquadratura finale avviene quando il razzo vi è già nella stessa posizione
   chase.lerp(fx.F.end.p, fin);
   const k = smooth((t - 1.9) / 3.2);
   cam.position.copy(fx.camFrom).lerp(chase, k);
-  const lookR = pos.clone().add(new THREE.Vector3(0, 2 + 4 * smooth(u * 3), 0));
+  // il razzo resta nella parte sinistra dello schermo, come quando entra in orbita: nessuno spostamento all'indietro nel passaggio all'inquadratura finale
+  const lookR = pos.clone().add(new THREE.Vector3(0, 2 + 4 * smooth(u * 3), 0)).addScaledVector(fx.F.right, D * 0.3 * smooth((t - 2.5) / 2.5)).addScaledVector(fx.F.up, D * 0.18 * smooth((t - 2.5) / 2.5));
   rig.look.copy(fx.lookFrom).lerp(lookR, smooth((t - 0.6) / 2.2)).lerp(fx.F.end.t, fin);
   if (t > 2 && t < 3.5) cam.position.y += Math.sin(now * 55) * 0.04 * (3.5 - t); // la camera sente il motore
   if (fx.arrived) { const d = now - fx.arrived; cam.position.copy(fx.F.end.p).add(drift(d)); rig.look.copy(fx.F.end.t).addScaledVector(drift(d), 0.4); }
