@@ -275,3 +275,7 @@ html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:1
 #final .orbit-brand .ch{transition-delay:calc(var(--i) * 40ms + .5s)!important}
 #final .orbit-claim .ch{transition-delay:calc(var(--i) * 15ms + .9s)!important}
 #final .orbit-v{transition-delay:.35s!important}#final .orbit-sub{transition-delay:.8s!important}#final .demo{transition-delay:1.2s!important}#final #again{transition-delay:1.4s!important}
+@media (min-aspect-ratio:1/1){
+  #final{justify-items:start;text-align:left;padding-left:clamp(24px,8vw,140px)}
+  #final .orbit-v{margin-left:2px}
+}

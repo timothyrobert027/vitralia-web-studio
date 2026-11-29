@@ -532,7 +532,7 @@ function previewFlight(name) {
 // dall'orbita al laboratorio: si torna giù verso la Luna e si rientra dall'ingresso
 const returnVia = () => [cam.position.clone().add(new THREE.Vector3(0, 60, 220)), new THREE.Vector3(10, 260, -1700), L(0, 120, 260), L(0, 14, R_LAB + 30), L(0, 3.4, R_LAB + 4), L(0, 3.0, 9)];
 function backToLab() {
-  fx = null; impact.visible = false; hideFinal(); trail.visible = false; panel.visible = false; comet.visible = false; dust.visible = false;
+  fx = null; impact.visible = false; orbitRing.visible = false; hideFinal(); trail.visible = false; panel.visible = false; comet.visible = false; dust.visible = false;
   const R = rk.rocket; rk.group.add(R); R.position.set(0, 0.5, 0); R.quaternion.identity(); R.scale.setScalar(1); R.visible = true;
   rk.flameMat.uniforms.k.value = 0; rk.engineLight.intensity = 0; for (const sm of rk.smoke) sm.s.material.opacity = 0;
   lab.lab.visible = true; renderer.setClearColor(0x1b2a47); rig.breath = 1; say(null);
@@ -550,27 +550,30 @@ function flyToPad({ preview }) {
   rig.fly(ROCKET_VIEW(), { dur: via.length ? 6 : 0.01, via, lookVia: via.length ? [L(0, 2.6, R_LAB), L(20, 5, R_LAB + 6)] : null, onDone: () => ignite(preview) });
 }
 let fx = null;
-const ORBIT_POSE = () => P([0, 230, -3500], [0, 430, -5000], 50);
+// inquadratura finale: tutta la Terra, vista dall'alto e di lato (la Luna resta fuori campo), un po' in basso per lasciare spazio alla scritta
+const ORBIT_CAM = EARTH.c.clone().add(new THREE.Vector3(2834, 3052, 1962).multiplyScalar(1.22)), ORBIT_LOOK = EARTH.c.clone().add(new THREE.Vector3(0, 1850, 0));
+const ORBIT_POSE = () => (innerWidth / innerHeight < 1 ? P(ORBIT_CAM, ORBIT_LOOK, 54) : P(EARTH.c.clone().add(ORBIT_CAM.clone().sub(EARTH.c).multiplyScalar(1.12)), EARTH.c.clone().add(new THREE.Vector3(0, 700, 0)).addScaledVector(ORB.e1, -1500), 54)); // sugli schermi larghi: Terra a destra, scritta a sinistra
 // dove il razzo arriva in orbita e diventa il sito: a destra della scritta (sopra, in verticale)
 function finale() {
   const end = ORBIT_POSE(), f = end.t.clone().sub(end.p).normalize(), right = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, f);
   const portrait = innerWidth / innerHeight < 1;
   return { end, f, right, up, portrait, at: end.p.clone().addScaledVector(f, 80).addScaledVector(right, portrait ? 0 : 42).addScaledVector(up, portrait ? 31 : 4) };
 }
-// l'Europa nell'inquadratura finale: un raggio dalla camera finale verso la parte bassa dello schermo incontra la Terra
-function europe(F) {
-  const c = new THREE.PerspectiveCamera(F.end.fov, innerWidth / innerHeight, 1, 20000); c.position.copy(F.end.p); c.lookAt(F.end.t); c.updateMatrixWorld();
-  const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(F.portrait ? 0.04 : 0.08, F.portrait ? -0.62 : -0.74), c);
-  const hit = r.ray.intersectSphere(new THREE.Sphere(EARTH.c.clone(), EARTH.r), new THREE.Vector3());
-  return hit || EARTH.c.clone().add(new THREE.Vector3(0, EARTH.r, 0));
-}
-// il tratto finale: il razzo sale davanti alla camera, poi scende in picchiata e cade sull'Europa
-function diveTo(F) {
-  const hit = europe(F), n = hit.clone().sub(EARTH.c).normalize();
-  F.impact = hit; F.normal = n;
-  const p5 = F.end.p.clone().addScaledVector(F.f, 170).addScaledVector(F.right, F.portrait ? -20 : -45).addScaledVector(F.up, F.portrait ? 40 : 30);
-  const top = p5.clone().lerp(hit, 0.45).addScaledVector(n, 170);
-  return [p5, top, hit.clone().addScaledVector(n, 70), hit.clone().addScaledVector(n, 2)];
+// l'orbita: un cerchio intorno alla Terra, inclinato verso la camera; il razzo ci entra da sinistra e la percorre all'infinito
+// piano dell'orbita: orizzontale sullo schermo, inclinato come un anello (il lato vicino passa davanti, sotto il globo)
+const ORB = (() => { const v = EARTH.c.clone().sub(ORBIT_CAM).normalize(), e1 = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(e1, v).normalize();
+  return { r: EARTH.r * 1.16, e1, e2: up.multiplyScalar(-0.42).addScaledVector(v, -0.91).normalize(), a0: rad(176), w: (Math.PI * 2) / 20 }; })();
+const orbPoint = (a, v = new THREE.Vector3()) => v.copy(EARTH.c).addScaledVector(ORB.e1, ORB.r * Math.cos(a)).addScaledVector(ORB.e2, ORB.r * Math.sin(a));
+const orbTangent = (a, v = new THREE.Vector3()) => v.copy(ORB.e1).multiplyScalar(Math.sin(a)).addScaledVector(ORB.e2, -Math.cos(a)).normalize(); // verso di marcia: angolo decrescente
+const orbitRing = new THREE.Mesh(new THREE.TubeGeometry(new (class extends THREE.Curve { getPoint(t, v = new THREE.Vector3()) { return orbPoint(t * Math.PI * 2, v); } })(), 720, 9, 8, true),
+  new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    uniforms: { head: { value: ORB.a0 }, trav: { value: 0 }, k: { value: 0 }, c1: { value: C.blue.clone().multiplyScalar(2.2) }, c2: { value: C.teal.clone().multiplyScalar(2.4) } },
+    vertexShader: 'varying float vA;void main(){vA=uv.x*6.2831853;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform float head;uniform float trav;uniform float k;uniform vec3 c1;uniform vec3 c2;varying float vA;void main(){float d=fract((vA-head)/6.2831853);if(d>trav)discard;float tail=pow(1.-d,2.5);gl_FragColor=vec4(mix(c1,c2,tail)*(.9+2.*pow(1.-d,40.)),k*(.3+.7*tail));}' }));
+orbitRing.visible = false; scene.add(orbitRing);
+function orbitEntry() {
+  const e = orbPoint(ORB.a0), d = orbTangent(ORB.a0);
+  return [e.clone().addScaledVector(d, -900).add(new THREE.Vector3(0, 120, 300)), e.clone().addScaledVector(d, -320), e];
 }
 function ignite(preview) {
   say(preview ? t('takeoffYour') : store.ctx.demoPreview ? t('takeoffDemo') : t('takeoff'), 2500); sound.engine(); rig.breath = 0; rig.move = null;
@@ -579,7 +582,7 @@ function ignite(preview) {
   // la rotta: sale in verticale, si inclina verso la Terra e la raggiunge in orbita (la Terra resta sempre davanti, dietro al razzo)
   const route = new THREE.CatmullRomCurve3([start, start.clone().add(new THREE.Vector3(0, 40, 0)), start.clone().add(new THREE.Vector3(-4, 135, -55)), start.clone().add(new THREE.Vector3(-14, 290, -430)),
     new THREE.Vector3(10, 120, -1900), F.end.p.clone().addScaledVector(F.f, 150).addScaledVector(F.right, F.portrait ? -25 : -60).addScaledVector(F.up, F.portrait ? -45 : -38),
-    ...diveTo(F)], false, 'centripetal');
+    ...orbitEntry()], false, 'centripetal');
   trail.geometry.dispose(); trail.geometry = new THREE.TubeGeometry(route, 900, 0.2, 8, false); trail.visible = true; trail.material.uniforms.r.value = 0; trail.material.uniforms.dim.value = 1;
   panel.position.copy(F.at); panel.lookAt(F.end.p); if (!F.portrait) panel.rotateY(-0.3); panel.userData.y0 = panel.position.y; panel.scale.setScalar(0.001);
   fx = { t0: performance.now() / 1000, camFrom: cam.position.clone(), lookFrom: rig.look.clone(), route, F, o0: cam.position.clone().sub(start), o1: F.end.p.clone().sub(F.at), T: reduce ? 8 : 16, preview };
@@ -617,18 +620,24 @@ function tickLaunch(now) {
   // il razzo arriva e diventa il sito in orbita
   if (u >= 1 && !fx.arrived) {
     fx.arrived = now; say(null);
-    impact.position.copy(fx.F.impact).addScaledVector(fx.F.normal, 6); impact.visible = true; impact.userData.t0 = now; sound.chime(660);
+    orbitRing.visible = true; sound.chime(660);
     if (fx.preview) { showFinal(true); setTimeout(() => { if (store.state === 'PREVIEW_FLIGHT') { hideFinal(); conf.proposal(); } }, reduce ? 2500 : 6000); }
     else { store.go('ORBIT'); showFinal(false); }
   }
-  // il razzo si allontana e svanisce nello spazio
-  R.visible = u < 0.995; R.scale.setScalar(1 + 1.6 * smooth((u - 0.6) / 0.4)); // da lontano resta visibile fino all'impatto
-  if (impact.visible) { const d = now - impact.userData.t0, a = Math.max(0, 1 - d / 1.4); impact.scale.setScalar(d < 1.4 ? 60 + 260 * Math.sqrt(d / 1.4) : 70 + 8 * Math.sin(now * 2.5)); impact.material.opacity = d < 1.4 ? 0.55 + 0.45 * a : 0.55 + 0.25 * Math.sin(now * 2.5); } // lampo dell'impatto, poi il sito resta acceso sull'Europa
-  if (fx.arrived) trail.material.uniforms.dim.value = Math.max(0.45, 1 - (now - fx.arrived) * 0.3);
+  // in orbita: il razzo gira intorno alla Terra e disegna l'orbita dietro di sé
+  R.scale.setScalar(1 + 5 * smooth((u - 0.5) / 0.5));
+  let headTan = tan;
+  if (fx.arrived) {
+    const d = now - fx.arrived, a = ORB.a0 - ORB.w * d;
+    orbPoint(a, R.position); headTan = orbTangent(a); R.quaternion.copy(_q.setFromUnitVectors(_y, headTan));
+    const U = orbitRing.material.uniforms; U.head.value = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); U.trav.value = Math.min(1, (ORB.w * d) / (Math.PI * 2)); U.k.value = smooth(d / 1.5);
+    rk.flameMat.uniforms.k.value = 0.55 + Math.sin(now * 40) * 0.05; // motore al minimo: il razzo resta acceso in orbita
+  }
+  if (fx.arrived) trail.material.uniforms.dim.value = Math.max(0.15, 1 - (now - fx.arrived) * 0.4); // la rotta dalla Luna sfuma, resta l'orbita
   // il bagliore del motore: da lontano il razzo resta un punto di luce che sale e si spegne
   const dist = cam.position.distanceTo(R.position);
-  comet.visible = t > 1.7 && u < 0.995 && dist > 70; // da vicino basta la fiamma
-  if (comet.visible) { comet.position.copy(R.position).addScaledVector(tan, -1.5); comet.scale.setScalar(Math.max(4, dist * 0.035)); comet.material.opacity = 0.9 * smooth((dist - 70) / 120) * (1 - smooth((u - 0.93) / 0.065)); }
+  comet.visible = t > 1.7 && dist > 70; // da vicino basta la fiamma
+  if (comet.visible) { comet.position.copy(R.position).addScaledVector(headTan, -6); comet.scale.setScalar(Math.max(4, dist * 0.032)); comet.material.opacity = 0.9 * smooth((dist - 70) / 120); }
 }
 // dopo l'arrivo non si sta fermi: la camera continua a scivolare in orbita
 const drift = (d) => (reduce ? new THREE.Vector3() : new THREE.Vector3(Math.sin(d * 0.05) * 16, Math.sin(d * 0.07) * 5, -Math.sin(d * 0.035) * 22));
