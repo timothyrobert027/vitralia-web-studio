@@ -254,6 +254,8 @@ function dock(items) {
   ui.dock.classList.add('on');
 }
 const sound = new Sound();
+window.vitralia.sound = sound;
+store.on((next) => sound.scene(next)); // musica lounge nel laboratorio, ambiente nel viaggio
 $('#sound').addEventListener('click', (e) => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? t('audioOn') : t('audio'); });
 
 // ================= scelta con il puntatore =================
@@ -646,7 +648,7 @@ function tickLaunch(now) {
   // il razzo arriva e diventa il sito in orbita
   if (u >= 1 && !fx.arrived) {
     fx.arrived = now; say(null);
-    orbitRing.visible = true; sound.chime(660);
+    orbitRing.visible = true; sound.chime(660); sound.arrive();
     if (fx.preview) { showFinal(true); setTimeout(() => { if (store.state === 'PREVIEW_FLIGHT') { hideFinal(); conf.proposal(); } }, reduce ? 2500 : 6000); }
     else { store.go('ORBIT'); showFinal(false); }
   }

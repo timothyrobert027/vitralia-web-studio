@@ -11,7 +11,7 @@ Un solo mondo three.js (r160, moduli ES, nessuna build): la V del logo nello spa
 | `js/vgeometry.js` | La V ricostruita dalle coordinate del logo originale: logo 3D, strati, tunnel |
 | `js/world.js` | Spazio, Terra, Luna, laboratorio circolare, postazioni, schede, razzo |
 | `js/camera.js` | Camera unica su curve Catmull-Rom |
-| `js/audio.js` | Audio sintetizzato, spento di default |
+| `js/audio.js` | Audio spento di default (pulsante Audio): musica lounge nel laboratorio, razzo e whoosh registrati in `assets/audio` (generati con Higgsfield: ElevenLabs Music e Mirelo SFX), chime sintetizzati; se un file manca resta il suono sintetizzato |
 | `data/config.json` | Prezzi, acconto, postazioni e date. **Le postazioni attuali sono dimostrative** |
 | `netlify/functions/*` | Backend: disponibilità, riserva, Stripe Checkout, webhook, verifica ordine |
 
