@@ -586,7 +586,7 @@ function finale() {
 // l'orbita: un cerchio intorno alla Terra, inclinato verso la camera; il razzo ci entra da sinistra e la percorre all'infinito
 // piano dell'orbita: orizzontale sullo schermo, inclinato come un anello (il lato vicino passa davanti, sotto il globo)
 const ORB = (() => { const v = EARTH.c.clone().sub(ORBIT_CAM).normalize(), e1 = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(e1, v).normalize();
-  return { r: EARTH.r * 1.16, e1, e2: up.multiplyScalar(-0.42).addScaledVector(v, -0.91).normalize(), a0: rad(176), w: (Math.PI * 2) / 20 }; })();
+  return { r: EARTH.r * 1.16, e1, e2: up.multiplyScalar(-0.42).addScaledVector(v, -0.91).normalize(), a0: rad(140), w: (Math.PI * 2) / 20 }; })();
 const orbPoint = (a, v = new THREE.Vector3()) => v.copy(EARTH.c).addScaledVector(ORB.e1, ORB.r * Math.cos(a)).addScaledVector(ORB.e2, ORB.r * Math.sin(a));
 const orbTangent = (a, v = new THREE.Vector3()) => v.copy(ORB.e1).multiplyScalar(Math.sin(a)).addScaledVector(ORB.e2, -Math.cos(a)).normalize(); // verso di marcia: angolo decrescente
 const orbitRing = new THREE.Mesh(new THREE.TubeGeometry(new (class extends THREE.Curve { getPoint(t, v = new THREE.Vector3()) { return orbPoint(t * Math.PI * 2, v); } })(), 720, 9, 8, true),
@@ -596,8 +596,9 @@ const orbitRing = new THREE.Mesh(new THREE.TubeGeometry(new (class extends THREE
     fragmentShader: 'uniform float head;uniform float trav;uniform float k;uniform vec3 c1;uniform vec3 c2;varying float vA;void main(){float d=fract((vA-head)/6.2831853);if(d>trav)discard;float tail=pow(1.-d,2.5);gl_FragColor=vec4(mix(c1,c2,tail)*(.9+2.*pow(1.-d,40.)),k*(.3+.7*tail));}' }));
 orbitRing.visible = false; scene.add(orbitRing);
 function orbitEntry() {
+  // arriva da sinistra lungo la tangente dell'orbita: entra davanti al globo già nel verso giusto (verso destra)
   const e = orbPoint(ORB.a0), d = orbTangent(ORB.a0);
-  return [e.clone().addScaledVector(d, -900).add(new THREE.Vector3(0, 120, 300)), e.clone().addScaledVector(d, -320), e];
+  return [e.clone().addScaledVector(d, -2200), e.clone().addScaledVector(d, -1100), e.clone().addScaledVector(d, -450), e];
 }
 function ignite(preview) {
   say(preview ? t('takeoffYour') : store.ctx.demoPreview ? t('takeoffDemo') : t('takeoff'), 2500); sound.engine(); rig.breath = 0; rig.move = null;
@@ -605,7 +606,6 @@ function ignite(preview) {
   const start = R.position.clone(), F = finale();
   // la rotta: sale in verticale, si inclina verso la Terra e la raggiunge in orbita (la Terra resta sempre davanti, dietro al razzo)
   const route = new THREE.CatmullRomCurve3([start, start.clone().add(new THREE.Vector3(0, 40, 0)), start.clone().add(new THREE.Vector3(-4, 135, -55)), start.clone().add(new THREE.Vector3(-14, 290, -430)),
-    new THREE.Vector3(10, 120, -1900), F.end.p.clone().addScaledVector(F.f, 150).addScaledVector(F.right, F.portrait ? -25 : -60).addScaledVector(F.up, F.portrait ? -45 : -38),
     ...orbitEntry()], false, 'centripetal');
   trail.geometry.dispose(); trail.geometry = new THREE.TubeGeometry(route, 900, 0.2, 8, false); trail.visible = true; trail.material.uniforms.r.value = 0; trail.material.uniforms.dim.value = 1;
   panel.position.copy(F.at); panel.lookAt(F.end.p); if (!F.portrait) panel.rotateY(-0.3); panel.userData.y0 = panel.position.y; panel.scale.setScalar(0.001);
