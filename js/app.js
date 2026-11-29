@@ -138,13 +138,14 @@ function makeComposer() {
   composer.addPass(bloom); bloom.enabled = Q.bloom;
   composer.addPass(new OutputPass());
   // finitura da obiettivo cinematografico: grana fine, vignettatura morbida, lieve separazione dei colori ai bordi (più forte in velocità)
-  lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, time: { value: 0 }, ca: { value: 0 }, vig: { value: 0.32 }, grain: { value: mobile ? 0.025 : 0.035 } },
+  lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, time: { value: 0 }, ca: { value: 0 }, vig: { value: 0.32 }, flash: { value: 0 }, grain: { value: mobile ? 0.025 : 0.035 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D tDiffuse;uniform float time;uniform float ca;uniform float vig;uniform float grain;varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse;uniform float time;uniform float ca;uniform float vig;uniform float flash;uniform float grain;varying vec2 vUv;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       void main(){vec2 d=vUv-.5;float r=length(d);vec2 o=d*ca*r;
         vec3 c=vec3(texture2D(tDiffuse,vUv+o).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-o).b);
         c*=mix(1.,smoothstep(.95,.22,r),vig);
+        c+=flash*vec3(.55,.85,1.)*(1.-smoothstep(0.,.75,r));                 // lampo quando si attraversa il vetro della V
         c+=(h(vUv*vec2(1731.,977.)+fract(time*7.3))-.5)*grain;
         gl_FragColor=vec4(c,1.);}` });
   composer.addPass(lens);
@@ -284,6 +285,7 @@ function intro() {
   store.go('INTRO');
   rig.set(P([0, ANCHOR_Y + 1.2, 46], [0, 0.6, 0], 44));
   rig.fly(P([0, ANCHOR_Y, V_DEPTH], [0, 0.55, 0], 46), { dur: 6.5, ease: (x) => 1 - Math.pow(1 - x, 3) });
+  tunnel.userData.setAlpha(0); V.userData.morph.value = 0; // davanti alla V si vede solo il logo, il tunnel non esiste ancora
   lab.lab.visible = false; // la Luna c'è sempre: è la nebbia della distanza a farla emergere dal buio mentre ci si avvicina
   setTimeout(() => { if (store.state === 'INTRO') dock([{ html: t('enterV'), on: enter }]); }, reduce ? 300 : 2600);
 }
@@ -303,14 +305,19 @@ function enter() {
       V.userData.core.material.opacity = 0.92 * smooth((z - V.userData.core.position.z - 2) / 18);
       word.material.opacity = smooth((z - 6) / 10);
       if (u > 0.15 && !lab.lab.visible) lab.lab.visible = true;
-      V.visible = u < 0.5; tunnel.visible = u < uT1 + 0.08;
+      V.visible = u < 0.5;
+      // la V si trasforma nel trapezio del tunnel mentre la camera si avvicina: la tacca si appiattisce, senza stacchi
+      V.userData.morph.value = smooth((17 - z) / 15);
+      // attraversando il vetro: un lampo morbido; poi il tunnel si accende davanti
+      lens.uniforms.flash.value = reduce ? 0 : 0.5 * Math.exp(-Math.pow((z - 0.3) / 2.2, 2));
+      tunnel.userData.setAlpha(u < uT1 + 0.08 ? smooth((1.5 - z) / 30) : 0);
       const tk = Math.sin(Math.PI * clamp01((u - uT0 + 0.02) / (uT1 - uT0 + 0.04))), now = performance.now() / 1000;
       if (!reduce) {
         cam.fov += (portraitNow() ? 13 : 22) * tk; cam.updateProjectionMatrix();
         const roll = 0.045 * tk * Math.sin(now * 0.55); cam.up.set(Math.sin(roll), Math.cos(roll), 0);
       }
       lens.uniforms.ca.value = (mobile ? 0.01 : 0.02) * tk;
-      tunnel.userData.uniforms.glow.value = 0.6 + 0.4 * tk;
+      tunnel.userData.uniforms.glow.value = (0.6 + 0.4 * tk) * (tunnel.userData.uniforms.fade ?? 1);
     },
     onDone: arriveLab,
   });
@@ -320,7 +327,7 @@ function setMoon(a) {
 }
 // 3 - il laboratorio visto dall'alto
 function arriveLab() {
-  renderer.setClearColor(0x1b2a47); cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0;
+  renderer.setClearColor(0x1b2a47); cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0; lens.uniforms.flash.value = 0;
   V.visible = tunnel.visible = false; setMoon(1); rig.breath = 1;
   store.go('LAB_EXTERIOR');
   say('The Website Lab');
@@ -328,26 +335,29 @@ function arriveLab() {
 }
 // dall'alto: il visitatore decide quando entrare (pulsante, oppure clic sul laboratorio)
 let labHit = null;
+let labReadyAt = 0;
 function labReady() {
+  labReadyAt = performance.now();
   if (!labHit) { labHit = new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 1, R_LAB + 1, 12, 32), new THREE.MeshBasicMaterial({ visible: false })); labHit.position.set(0, 6, 0); lab.lab.add(labHit); }
-  const go = () => { if (store.state !== 'LAB_EXTERIOR') return; picks = []; dock(null); say(null); canvas.style.cursor = ''; toLobby(); };
-  dock([{ html: t('enterLab'), on: go }]);
-  picks = [{ obj: labHit, on: go, hover: (v) => { glowLab = v; } }];
+  dock([{ html: t('enterLab'), on: enterLab }]);
+  picks = [{ obj: labHit, on: enterLab, hover: (v) => { glowLab = v; } }];
 }
 let glowLab = false;
+// lo scorrimento rimasto dal tunnel non conta
+function enterLab(scrollAt) { if (store.state !== 'LAB_EXTERIOR' || rig.busy || (typeof scrollAt === 'number' && scrollAt - labReadyAt < 1500)) return; picks = []; dock(null); say(null); glowLab = false; canvas.style.cursor = ''; toLobby(); }
 function skip() {
   if (!['INTRO', 'PORTAL'].includes(store.state)) return;
   store.go('LAB_EXTERIOR');
   rig.move = null; dock(null);
   V.visible = tunnel.visible = false; lab.lab.visible = moon.visible = moon.userData.rocks.visible = true; setMoon(1);
-  cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0;
+  cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0; lens.uniforms.flash.value = 0; tunnel.userData.setAlpha(0);
   rig.set(OVER); rig.breath = 1; renderer.setClearColor(0x1b2a47); say('The Website Lab');
   labReady();
 }
 $('#skip').addEventListener('click', skip);
-addEventListener('wheel', (e) => { if (store.state === 'INTRO' && e.deltaY > 8) enter(); }, { passive: true });
+addEventListener('wheel', (e) => { if (e.deltaY > 8) { if (store.state === 'INTRO') enter(); else if (store.state === 'LAB_EXTERIOR') enterLab(e.timeStamp); } }, { passive: true });
 let ty = 0; addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; }, { passive: true });
-addEventListener('touchmove', (e) => { if (store.state === 'INTRO' && ty - e.touches[0].clientY > 30) enter(); }, { passive: true });
+addEventListener('touchmove', (e) => { if (ty - e.touches[0].clientY > 30) { if (store.state === 'INTRO') enter(); else if (store.state === 'LAB_EXTERIOR') enterLab(e.timeStamp); } }, { passive: true });
 
 // 4 - i quattro reparti
 const LOBBY = () => P(L(0, 2.25, 8.4), L(0, 1.7, 2.0), 50);

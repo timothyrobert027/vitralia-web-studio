@@ -37,13 +37,21 @@ export function inset(pts, d) {
   }
   return out;
 }
+function morphable(mat, u) {
+  mat.onBeforeCompile = (sh) => { sh.uniforms.morph = u; sh.vertexShader = 'attribute vec3 target;\nuniform float morph;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = mix(vec3(position), target, morph);'); };
+  return mat;
+}
 const shapeOf = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return s; };
 
 // tubo lungo un contorno, colorato con il gradiente del logo da sinistra (blu) a destra (verde acqua)
-function edgeTube(pts, r, z, xMin, xMax, closed = true) {
+function tubeOf(pts, r, z, closed) {
   const path = new THREE.CurvePath();
   for (let i = 0; i < (closed ? pts.length : pts.length - 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; path.add(new THREE.LineCurve3(new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z))); }
-  const g = new THREE.TubeGeometry(path, pts.length * 20, r, 8, closed);
+  return new THREE.TubeGeometry(path, pts.length * 20, r, 8, closed);
+}
+function edgeTube(pts, r, z, xMin, xMax, closed = true, ptsTo = null) {
+  const g = tubeOf(pts, r, z, closed);
+  g.setAttribute('target', (ptsTo ? tubeOf(ptsTo, r, z, closed) : g).attributes.position.clone());
   const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) { const c = logoGradient((pos.getX(i) - xMin) / (xMax - xMin)); col.set([c.r, c.g, c.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -61,7 +69,8 @@ function edgeTube(pts, r, z, xMin, xMax, closed = true) {
 export function buildV({ glass, depth = 14, tunnel = 0, spacing = 8, scale = 1, edgeR = 0.045, coreMat } = {}) {
   const g = new THREE.Group(); g.name = 'VitraliaV';
   const outer = V_OUTER.map(toUnits), xs = outer.map((p) => p[0]), xMin = Math.min(...xs), xMax = Math.max(...xs);
-  const edgeMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const morphU = { value: 0 };
+  const edgeMat = morphable(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), morphU);
 
   // corpo esterno: vetro spesso con bordi smussati
   const body = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(outer), { depth: 0.42, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 4, curveSegments: 1 }), glass);
@@ -74,8 +83,11 @@ export function buildV({ glass, depth = 14, tunnel = 0, spacing = 8, scale = 1, 
   V_LAYER_SCALES.forEach((s, i) => {
     const clip = layerClipped(s), pts = clip.fill.map(toUnits); // stessa dimensione fisica: è la prospettiva a rimpicciolirli
     const z = layerZ(s);
-    tubes.push(edgeTube(clip.edge.map(toUnits), edgeR * (1.1 + i * 0.12), z, xMin, xMax, false));
-    const f = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(pts)), new THREE.MeshBasicMaterial({ color: C.navy, transparent: true, opacity: V_DARK[i], depthWrite: false, side: THREE.DoubleSide }));
+    // il bordo dello strato segue anche la tacca della V; entrando, la tacca si appiattisce e lo strato diventa il trapezio del tunnel
+    tubes.push(edgeTube(clip.edge.map(toUnits), edgeR * (1.1 + i * 0.12), z, xMin, xMax, false, clip.edgeTo.map(toUnits)));
+    const fg = new THREE.ShapeGeometry(shapeOf(pts)), fgTo = new THREE.ShapeGeometry(shapeOf(clip.fillTo.map(toUnits)));
+    fg.setAttribute('target', fgTo.attributes.position.count === fg.attributes.position.count ? fgTo.attributes.position.clone() : fg.attributes.position.clone()); fgTo.dispose();
+    const f = new THREE.Mesh(fg, morphable(new THREE.MeshBasicMaterial({ color: C.navy, transparent: true, opacity: V_DARK[i], depthWrite: false, side: THREE.DoubleSide }), morphU));
     f.position.z = z; f.renderOrder = 2; f.userData.baseOpacity = V_DARK[i]; fills.push(f); g.add(f);
   });
   // centro scuro: la sagoma della V in piccolo, nel fondo
@@ -93,7 +105,7 @@ export function buildV({ glass, depth = 14, tunnel = 0, spacing = 8, scale = 1, 
   }
   const edges = new THREE.Mesh(mergeGeometries(tubes), edgeMat); edges.name = 'VEdges'; g.add(edges);
   g.scale.setScalar(scale);
-  g.userData = { body, fills, core, coreZ, frames, length: -coreZ + tunnel * spacing, xMin, xMax };
+  g.userData = { body, fills, core, coreZ, frames, length: -coreZ + tunnel * spacing, xMin, xMax, morph: morphU };
   return g;
 }
 
@@ -104,10 +116,10 @@ const NOTCH = [[497, 278], [845, 1180], [1193, 278]];
 function layerClipped(s) {
   const [TL, TR, BR, BL] = V_LAYER, n = NOTCH.map(([x, y]) => [V_ANCHOR[0] + (x - V_ANCHOR[0]) / s, V_ANCHOR[1] + (y - V_ANCHOR[1]) / s]);
   const tip = n[1], yTop = TL[1];
-  if (tip[1] <= yTop) return { fill: V_LAYER, edge: [...V_LAYER, TL] };
+  if (tip[1] <= yTop) return { fill: V_LAYER, fillTo: V_LAYER, edge: [...V_LAYER, TL], edgeTo: [...V_LAYER, TL] };
   const at = (a, b) => [a[0] + (b[0] - a[0]) * ((yTop - a[1]) / (b[1] - a[1])), yTop];
-  const A = at(n[0], tip), B = at(n[2], tip);
-  return { fill: [TL, A, tip, B, TR, BR, BL], edge: [A, TL, BL, BR, TR, B] };
+  const A = at(n[0], tip), B = at(n[2], tip), mid = [tip[0], yTop];
+  return { fill: [TL, A, tip, B, TR, BR, BL], fillTo: [TL, A, mid, B, TR, BR, BL], edge: [A, TL, BL, BR, TR, B], edgeTo: [mid, TL, BL, BR, TR, mid] }; // il bordo superiore si allunga dai lati e si chiude al centro
 }
 
 // Solo la sagoma piatta della V (per insegne e dettagli architettonici), stessa geometria.
@@ -188,5 +200,7 @@ export function buildTunnel(curve, { count = 60, edgeR = 0.13, from = 0.0, to = 
 
   const g = new THREE.Group(); g.add(walls, glass, edges, streaks); g.name = 'VTunnel';
   g.userData.uniforms = uniforms;
+  edges.material.transparent = true;
+  g.userData.setAlpha = (a) => { edges.material.opacity = a; glass.material.opacity = 0.05 * a; streaks.material.opacity = 0.85 * a; uniforms.fade = a; g.visible = a > 0.001; };
   return g;
 }
