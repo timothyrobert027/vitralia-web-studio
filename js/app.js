@@ -468,7 +468,8 @@ function passOn() {
   $('#passHead').textContent = biz ? t('passHead', { n: biz }) : t('passHeadAnon');
   // l'acconto in grande, il resto come informazione secondaria
   // tempi di costruzione: un fatto, e un buon argomento
-  const days = cfg.buildDays; if (days && p.price != null) { const r = document.querySelector('#pass .route .r small'); if (r) r.textContent = t('onlineIn', { n: days }); }
+  const days = cfg.buildDays; if (days && p.price != null) { const r = document.querySelector('#pass .route .r small'); if (r) { r.textContent = t('onlineIn', { n: days }); r.title = t('onlineInNote', { n: days }); } }
+  $('#fOnline').title = days ? t('onlineInNote', { n: days }) : '';
   $('#depHero').hidden = dep == null;
   if (dep != null) { $('#depBig').textContent = t('lockFor', { d: fmt(dep) }); $('#depRest').textContent = t('rest', { r: fmt(p.price - dep) }); }
   // scarsità solo se vera: postazioni libere rimaste in questo reparto (in demo resta l'etichetta dei dati dimostrativi)

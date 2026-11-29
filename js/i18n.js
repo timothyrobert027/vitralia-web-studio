@@ -45,7 +45,8 @@ const S = {
   siteOf: { it: 'Il sito di {n}', fr: 'Le site de {n}', de: 'Die Website von {n}', es: 'El sitio de {n}' },
   // carta d'imbarco
   onlineIn: { it: 'Online in {n} giorni', fr: 'En ligne en {n} jours', de: 'In {n} Tagen online', es: 'Online en {n} días' },
-  onlineInSub: { it: 'Il tuo sito online in soli {n} giorni dall’avvio', fr: 'Votre site en ligne en seulement {n} jours après le début', de: 'Ihre Website in nur {n} Tagen ab Start online', es: 'Tu sitio online en solo {n} días desde el inicio' },
+  onlineInSub: { it: 'Online in {n} giorni dalla ricezione di testi e foto', fr: 'En ligne en {n} jours après réception des textes et photos', de: 'In {n} Tagen online, ab Erhalt von Texten und Fotos', es: 'Online en {n} días desde la recepción de textos y fotos' },
+  onlineInNote: { it: '{n} giorni dalla ricezione di testi e foto', fr: '{n} jours après réception des textes et photos', de: '{n} Tage ab Erhalt von Texten und Fotos', es: '{n} días desde la recepción de textos y fotos' },
   passHead: { it: 'Il sito di {n} è pronto al decollo', fr: 'Le site de {n} est prêt au décollage', de: 'Die Website von {n} ist startklar', es: 'El sitio de {n} está listo para despegar' },
   passHeadAnon: { it: 'Il tuo sito è pronto al decollo', fr: 'Votre site est prêt au décollage', de: 'Ihre Website ist startklar', es: 'Tu sitio está listo para despegar' },
   lockFor: { it: 'Blocca la tua postazione con CHF {d}', fr: 'Réservez votre poste pour CHF {d}', de: 'Sichern Sie Ihren Arbeitsplatz für CHF {d}', es: 'Reserva tu puesto por CHF {d}' },
