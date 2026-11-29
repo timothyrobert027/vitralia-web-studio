@@ -51,6 +51,7 @@ Il passaggio a `LAUNCH` viene rifiutato se il pagamento non è confermato. L'uni
 
 ## Conversione (leve oneste)
 
+- **Tempi di costruzione** (`buildDays`: 7): "Online in 7 giorni" sulla carta d'imbarco e nel pacchetto consigliato.
 - **Acconto fisso e basso** (`packages.*.deposit`: CHF 190 / 290 / 490), presentato come "blocca la tua postazione". Il server lo calcola dalla configurazione.
 - **La carta d'imbarco è "già sua":** nome dell'attività, funzionalità scelte, data online.
 - **Upgrade mostrato come differenza** ("+CHF 1'200").

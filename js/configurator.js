@@ -72,6 +72,7 @@ export function configurator(opts) {
     return `<div class="rec${compact ? ' compact' : ''}" data-rec="${rec}"><div><small>${t('recommended')}</small><b>${esc(pname(rec))} <span>${esc(price)}</span></b>
       ${!compact ? `<small class="why">${rec === 'start' ? t('allIncluded') : esc(t('forList', { l: needs(rec).join(', ') }))}</small>` : ''}
       ${p.price != null ? `<small class="dep">${esc(t('depositLine', { d: opts.fmt(p.deposit ?? Math.round(p.price * cfg.depositPercent / 100)) }))}</small>` : ''}
+      ${p.price != null && cfg.buildDays ? `<small class="days">${esc(t('onlineInSub', { n: cfg.buildDays }))}</small>` : ''}
       ${rec !== 'custom' ? `<small class="avail">${free ? (free === 1 ? t('seatFree1') : t('seatsFree', { n: free })) + (slotsAreDemo ? ' ' + t('demoData') : '') : t('noSeats')}</small>` : ''}</div>
       ${compact && rec !== 'start' ? `<button class="pill up" type="button" data-final>${esc(t('choose', { p: pname(rec) }))}</button>` : ''}</div>`;
   };

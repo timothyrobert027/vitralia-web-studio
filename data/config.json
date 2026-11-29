@@ -5,6 +5,7 @@
   "currency": "CHF",
   "_depositNote": "Acconto fisso per pacchetto (packages.*.deposit). depositPercent resta solo come ripiego per i pacchetti senza 'deposit'.",
   "depositPercent": 40,
+  "buildDays": 7,
   "contactEmail": "",
   "_trustNote": "Prove di fiducia: compaiono solo se compilate con dati VERI. testimonials: [{\"text\":\"…\",\"author\":\"…\",\"business\":\"…\"}], clientsCount: numero reale di clienti, guarantee: testo della garanzia (es. condizioni di rimborso dell'acconto) solo se la offri davvero.",
   "trust": {
@@ -155,7 +156,7 @@
         "id": "S02",
         "status": "free",
         "start": "2026-12-08",
-        "online": "2026-12-20"
+        "online": "2026-12-15"
       },
       {
         "id": "S03",
@@ -165,7 +166,7 @@
         "id": "S04",
         "status": "free",
         "start": "2026-12-15",
-        "online": "2027-01-08"
+        "online": "2026-12-22"
       },
       {
         "id": "S05",
@@ -179,7 +180,7 @@
         "id": "S07",
         "status": "free",
         "start": "2027-01-12",
-        "online": "2027-01-26"
+        "online": "2027-01-19"
       },
       {
         "id": "S08",
@@ -195,7 +196,7 @@
         "id": "B02",
         "status": "free",
         "start": "2026-12-09",
-        "online": "2026-12-23"
+        "online": "2026-12-16"
       },
       {
         "id": "B03",
@@ -205,7 +206,7 @@
         "id": "B04",
         "status": "free",
         "start": "2027-01-12",
-        "online": "2027-01-30"
+        "online": "2027-01-19"
       },
       {
         "id": "B05",
@@ -225,13 +226,13 @@
         "id": "P02",
         "status": "free",
         "start": "2026-12-14",
-        "online": "2027-01-15"
+        "online": "2026-12-21"
       },
       {
         "id": "P03",
         "status": "free",
         "start": "2027-01-18",
-        "online": "2027-02-19"
+        "online": "2027-01-25"
       },
       {
         "id": "P04",
