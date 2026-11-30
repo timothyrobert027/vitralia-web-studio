@@ -73,8 +73,23 @@ document.documentElement.lang = lang;
 for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
 for (const b of document.querySelectorAll('.langs [data-lang]')) {
   b.setAttribute('aria-pressed', b.dataset.lang === lang);
-  b.addEventListener('click', () => { if (b.dataset.lang === lang) return; try { localStorage.setItem('vitralia-lang', b.dataset.lang); } catch (e) {} const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lang); location.href = u.toString(); });
+  b.addEventListener('click', () => {
+    if (b.dataset.lang === lang) { // su schermi stretti la lingua attiva apre/chiude l'elenco delle altre
+      if (langMenu.matches) { const o = langsEl.classList.toggle('open'); b.setAttribute('aria-expanded', o); }
+      return;
+    }
+    try { localStorage.setItem('vitralia-lang', b.dataset.lang); } catch (e) {} const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lang); location.href = u.toString();
+  });
 }
+// selettore compatto su mobile: 5 lingue non stanno nella barra con pulsanti toccabili
+const langsEl = document.querySelector('.langs');
+const langMenu = window.matchMedia('(max-width:560px)');
+const langActive = langsEl && langsEl.querySelector('[aria-pressed="true"]');
+const syncLangMenu = () => { if (!langActive) return; langsEl.classList.remove('open'); if (langMenu.matches) langActive.setAttribute('aria-expanded', 'false'); else langActive.removeAttribute('aria-expanded'); };
+syncLangMenu();
+if (langMenu.addEventListener) langMenu.addEventListener('change', syncLangMenu); else if (langMenu.addListener) langMenu.addListener(syncLangMenu);
+document.addEventListener('click', (e) => { if (langsEl && langsEl.classList.contains('open') && !langsEl.contains(e.target)) syncLangMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && langsEl && langsEl.classList.contains('open')) { syncLangMenu(); langActive.focus(); } });
 const ROOMS_VISIBLE = new Set(['INITIAL', 'INTRO', 'PORTAL', 'LAB_EXTERIOR', 'FEATURE_SELECTION', 'PREVIEW_FLIGHT']);
  // utile per i test
 
