@@ -111,6 +111,11 @@ const S = {
   orbitC: { it: 'ORBITA.', fr: 'ORBITE.', en: "ORBIT.", de: 'ORBIT.', es: 'ÓRBITA.' },
   demoOrder: { it: 'Anteprima dimostrativa: nessun ordine è stato creato.', fr: "Aperçu de démonstration : aucune commande n'a été créée.", en: "Demo preview: no order has been created.", de: 'Demo-Vorschau: Es wurde keine Bestellung erstellt.', es: 'Vista previa de demostración: no se ha creado ningún pedido.' },
   again: { it: 'Ricomincia il viaggio', fr: 'Recommencer le voyage', en: "Start the journey again", de: 'Reise neu starten', es: 'Reiniciar el viaje' },
+  aria3d: { it: 'Il mondo di Vitralia in 3D: la V, il tunnel, il laboratorio sulla Luna', fr: 'Le monde de Vitralia en 3D : le V, le tunnel, le laboratoire sur la Lune', en: "Vitralia's 3D world: the V, the tunnel, the lab on the Moon", de: 'Die 3D-Welt von Vitralia: das V, der Tunnel, das Labor auf dem Mond', es: 'El mundo de Vitralia en 3D: la V, el túnel, el laboratorio en la Luna' },
+  ariaChoices: { it: 'Scelte', fr: 'Choix', en: 'Choices', de: 'Auswahl', es: 'Opciones' },
+  ariaConfig: { it: 'Configura il tuo sito', fr: 'Configurez votre site', en: 'Configure your website', de: 'Website konfigurieren', es: 'Configura tu sitio' },
+  ariaPass: { it: "Carta d'imbarco", fr: "Carte d'embarquement", en: 'Boarding pass', de: 'Bordkarte', es: 'Tarjeta de embarque' },
+  ariaLoading: { it: 'Caricamento', fr: 'Chargement', en: 'Loading', de: 'Wird geladen', es: 'Cargando' },
   noGl: { it: 'Il tuo dispositivo non supporta la grafica 3D necessaria per l’esperienza completa.', fr: "Votre appareil ne prend pas en charge les graphismes 3D nécessaires à l'expérience complète.", en: "Your device doesn't support the 3D graphics needed for the full experience.", de: 'Ihr Gerät unterstützt die für das vollständige Erlebnis nötige 3D-Grafik nicht.', es: 'Tu dispositivo no admite los gráficos 3D necesarios para la experiencia completa.' },
   // configuratore
   q1: { it: 'Che attività hai?', fr: 'Quelle est votre activité ?', en: "What kind of business do you have?", de: 'Was für ein Unternehmen haben Sie?', es: '¿Qué negocio tienes?' },

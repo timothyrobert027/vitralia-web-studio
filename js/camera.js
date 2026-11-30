@@ -6,7 +6,9 @@ const easeIO = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
 const easeSoft = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
 export class CameraRig {
-  constructor(cam) { this.cam = cam; this.move = null; this.look = new THREE.Vector3(); this.breath = 1; this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  constructor(cam) { this.cam = cam; this.move = null; this.look = new THREE.Vector3(); this.breath = 1; this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // v2: parallasse leggera verso il puntatore quando la camera è ferma (solo mouse, mai con reduced-motion)
+    this.pointer = new THREE.Vector2(); this.par = new THREE.Vector2(); this._r = new THREE.Vector3(); this._u = new THREE.Vector3(); this._f = new THREE.Vector3(); }
   set(p) { this.cam.position.copy(p.p); this.look.copy(p.t); this.cam.fov = p.fov; this.cam.updateProjectionMatrix(); this.cam.lookAt(this.look); this.at = p; }
   // vola da dove sei a "to", passando per i punti "via" (curva continua); lo sguardo passa da un target all'altro
   fly(to, { dur = 2.4, via = [], ease = easeIO, lookVia = null, onDone } = {}) {
@@ -44,7 +46,11 @@ export class CameraRig {
     }
     // respiro: un operatore che tiene la camera a mano, impercettibile, solo da fermi
     const br = this.move || this.reduce ? 0 : this.breath;
-    this.cam.lookAt(this.look.x + Math.sin(now * 0.31) * 0.03 * br, this.look.y + Math.cos(now * 0.23) * 0.02 * br, this.look.z);
+    // la parallasse si spegne in volo e torna dolcemente quando la camera si ferma
+    const tx = br ? this.pointer.x : 0, ty = br ? this.pointer.y : 0; this.par.x += (tx - this.par.x) * 0.04; this.par.y += (ty - this.par.y) * 0.04;
+    const f = this._f.copy(this.look).sub(this.cam.position), d = f.length(); f.normalize();
+    const r = this._r.crossVectors(f, this.cam.up).normalize(), u = this._u.crossVectors(r, f), k = d * 0.018;
+    this.cam.lookAt(this.look.x + Math.sin(now * 0.31) * 0.03 * br + (r.x * this.par.x + u.x * this.par.y) * k, this.look.y + Math.cos(now * 0.23) * 0.02 * br + (r.y * this.par.x + u.y * this.par.y) * k, this.look.z + (r.z * this.par.x + u.z * this.par.y) * k);
   }
   get busy() { return !!this.move; }
 }

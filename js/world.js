@@ -29,6 +29,9 @@ const _ld = new THREE.TextureLoader();
 let TEXQ = 'base';
 const _photo = [];
 export function setTextureQuality(q) { TEXQ = q; }
+// nitidezza degli schermi disegnati in codice (1 = 512×320): più alta solo dove la memoria grafica lo permette
+let SCREEN_S = 1.5;
+export function setScreenScale(s) { SCREEN_S = s; }
 export function photoTex(name, mobile, { rep = [1, 1], srgb = true } = {}) {
   const t = _ld.load(`assets/tex/${name}${TEXQ === 'm' ? '-m' : ''}.jpg`);
   _photo.push({ t, name });
@@ -56,17 +59,40 @@ export function canvasTex(w, h, draw, { srgb = true, repeat = 0 } = {}) {
   return t;
 }
 function gradText(ctx, text, x, y, w) { const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, PALETTE.blue); g.addColorStop(0.5, PALETTE.azure); g.addColorStop(1, PALETTE.teal); return g; }
-// schermata di un sito sui monitor
-export const siteScreen = (accent = PALETTE.azure, title = '') => canvasTex(512, 320, (c, w, h) => {
-  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#0b1636'); g.addColorStop(1, '#0d2f4d'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, 0, w, 26); ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { c.fillStyle = col; c.beginPath(); c.arc(16 + i * 14, 13, 4, 0, 7); c.fill(); });
-  c.fillStyle = '#eef4ff'; c.font = '600 30px Montserrat, sans-serif'; c.fillText(title || t('yourSite'), 28, 86);
-  c.fillStyle = 'rgba(238,244,255,.5)'; c.fillRect(28, 104, 220, 8); c.fillRect(28, 120, 170, 8);
-  const b = c.createLinearGradient(28, 0, 160, 0); b.addColorStop(0, PALETTE.blue); b.addColorStop(1, PALETTE.teal); c.fillStyle = b; c.beginPath(); c.roundRect(28, 140, 120, 30, 15); c.fill();
-  const m = c.createLinearGradient(300, 50, 490, 180); m.addColorStop(0, accent); m.addColorStop(1, '#0d2f4d'); c.fillStyle = m; c.beginPath(); c.roundRect(300, 50, 186, 130, 10); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.moveTo(320, 165); c.lineTo(370, 100); c.lineTo(410, 140); c.lineTo(440, 110); c.lineTo(470, 165); c.fill();
-  for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.roundRect(28 + i * 156, 204, 140, 90, 8); c.fill(); }
-});
+// schermata di un sito sui monitor.
+// v2: un sito vero in miniatura (browser, menu, titolo, pulsanti, immagine, schede), a doppia risoluzione
+// sui dispositivi che la reggono; le coordinate restano quelle di uno schermo 512×320.
+export const siteScreen = (accent = PALETTE.azure, title = '') => { const S = TEXQ === 'm' ? 1 : SCREEN_S; return canvasTex(512 * S, 320 * S, (c) => {
+  c.scale(S, S); const w = 512, h = 320, rr = (x, y, ww, hh, r) => { c.beginPath(); c.roundRect(x, y, ww, hh, r); };
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#081230'); g.addColorStop(1, '#0c2a46'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const glow = c.createRadialGradient(400, 120, 10, 400, 120, 260); glow.addColorStop(0, accent); glow.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = 0.33; c.fillStyle = glow; c.fillRect(0, 0, w, h); c.globalAlpha = 1;
+  // barra del browser
+  c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(0, 0, w, 22); ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { c.fillStyle = col; c.beginPath(); c.arc(12 + i * 11, 11, 3.2, 0, 7); c.fill(); });
+  c.fillStyle = 'rgba(255,255,255,.1)'; rr(150, 5, 212, 12, 6); c.fill();
+  // menu
+  const lg = c.createLinearGradient(24, 0, 40, 0); lg.addColorStop(0, PALETTE.blue); lg.addColorStop(1, PALETTE.teal); c.fillStyle = lg; c.beginPath(); c.arc(30, 40, 6, 0, 7); c.fill();
+  c.fillStyle = 'rgba(238,244,255,.55)'; for (let i = 0; i < 4; i++) { rr(250 + i * 46, 37, 32, 5, 2.5); c.fill(); }
+  c.fillStyle = accent; rr(440, 31, 50, 17, 8.5); c.fill();
+  // titolo su due righe al massimo
+  const tt = title || t('yourSite'); c.fillStyle = '#f4f8ff'; let fs = 30; c.font = `600 ${fs}px "Space Grotesk", sans-serif`;
+  while (fs > 18 && c.measureText(tt).width > 480) { fs -= 2; c.font = `600 ${fs}px "Space Grotesk", sans-serif`; }
+  const lines = ['']; for (const wd of tt.split(' ')) { const cur = lines[lines.length - 1], tl = cur ? cur + ' ' + wd : wd; if (cur && c.measureText(tl).width > 250) lines.push(wd); else lines[lines.length - 1] = tl; }
+  lines.slice(0, 2).forEach((l, i) => c.fillText(l, 24, 92 + i * (fs + 4)));
+  const ty = 92 + Math.min(2, lines.length) * (fs + 4) - fs + 14;
+  c.fillStyle = 'rgba(238,244,255,.42)'; rr(24, ty, 210, 6, 3); c.fill(); rr(24, ty + 12, 160, 6, 3); c.fill();
+  const b = c.createLinearGradient(24, 0, 130, 0); b.addColorStop(0, PALETTE.blue); b.addColorStop(1, PALETTE.teal); c.fillStyle = b; rr(24, ty + 28, 92, 24, 12); c.fill();
+  c.strokeStyle = 'rgba(238,244,255,.4)'; c.lineWidth = 1; rr(124.5, ty + 28.5, 78, 23, 11.5); c.stroke();
+  // immagine: paesaggio con sole, nell'accento del reparto
+  c.save(); rr(290, 62, 198, 136, 12); c.clip();
+  const m = c.createLinearGradient(290, 62, 488, 198); m.addColorStop(0, accent); m.addColorStop(1, '#0b2440'); c.fillStyle = m; c.fillRect(290, 62, 198, 136);
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(448, 96, 13, 0, 7); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.moveTo(290, 198); c.lineTo(345, 128); c.lineTo(385, 168); c.lineTo(425, 132); c.lineTo(488, 198); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.moveTo(290, 198); c.lineTo(330, 158); c.lineTo(372, 198); c.fill(); c.restore();
+  // schede in basso
+  for (let i = 0; i < 3; i++) { const x = 24 + i * 158; c.fillStyle = 'rgba(255,255,255,.06)'; rr(x, 222, 146, 80, 10); c.fill(); c.strokeStyle = 'rgba(160,230,255,.14)'; rr(x + 0.5, 222.5, 145, 79, 10); c.stroke();
+    c.fillStyle = i === 1 ? accent : 'rgba(127,240,224,.6)'; c.beginPath(); c.arc(x + 20, 244, 8, 0, 7); c.fill();
+    c.fillStyle = 'rgba(238,244,255,.6)'; rr(x + 14, 262, 90, 5, 2.5); c.fill(); c.fillStyle = 'rgba(238,244,255,.3)'; rr(x + 14, 274, 110, 4, 2); c.fill(); rr(x + 14, 284, 70, 4, 2); c.fill(); }
+}); };
 
 // ---------- ambiente per i riflessi del vetro: studio scuro con strisce di luce blu, azzurro, verde acqua e bianco ----------
 export function makeEnvironment(renderer) {
@@ -118,6 +144,22 @@ export function buildSpace(scene, mobile) {
   const sky = photoTex('sky', mobile); sky.wrapT = THREE.ClampToEdgeWrapping;
   const stars = new THREE.Mesh(new THREE.SphereGeometry(9500, 64, 32), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, color: 0xd8d8d8 }));
   stars.renderOrder = -10; stars.frustumCulled = false; scene.add(stars);
+  // v2: stelle vere davanti al panorama, che scintillano piano (danno profondità e vita al cielo fermo)
+  {
+    const n = mobile ? 1400 : 3200, pos = new Float32Array(n * 3), sz = new Float32Array(n), ph = new Float32Array(n), col = new Float32Array(n * 3), cc = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const u = rnd(i * 3.1 + 7) * 2 - 1, a = rnd(i * 5.7 + 3) * Math.PI * 2, r = Math.sqrt(1 - u * u);
+      pos.set([9000 * r * Math.cos(a), 9000 * u, 9000 * r * Math.sin(a)], i * 3);
+      sz[i] = 0.6 + Math.pow(rnd(i * 1.3 + 11), 6) * 3.2; ph[i] = rnd(i * 9.1) * 6.283;
+      const k = rnd(i * 2.2 + 5); cc.set(k < 0.15 ? 0xbcd4ff : k > 0.92 ? 0xffe6c8 : 0xf4f7ff); col.set([cc.r, cc.g, cc.b], i * 3);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('size', new THREE.BufferAttribute(sz, 1)); g.setAttribute('phase', new THREE.BufferAttribute(ph, 1)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const tw = { value: 0 }, px = { value: Math.min(2, window.devicePixelRatio || 1) };
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, uniforms: { time: tw, px },
+      vertexShader: 'attribute float size;attribute float phase;attribute vec3 color;uniform float time;uniform float px;varying float a;varying vec3 vc;void main(){vc=color;a=.55+.45*sin(time*(.6+fract(phase)*1.4)+phase*7.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=size*px*(.85+.3*a);}',
+      fragmentShader: 'varying float a;varying vec3 vc;void main(){vec2 d=gl_PointCoord-.5;float r=length(d);if(r>.5)discard;float core=smoothstep(.5,0.,r);gl_FragColor=vec4(vc*(core*core*1.6),core*a);}' });
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -9; stars.add(pts); stars.userData.twinkle = tw;
+  }
 
   // Terra: NASA Blue Marble (giorno) e Earth at Night (città), immagini di pubblico dominio
   const ld = new THREE.TextureLoader(), sfx = mobile ? '-2k' : '';
@@ -290,8 +332,8 @@ export function seatBadge(mats, id, free) {
   const badge = glassTag(mats, 0.62, 0.5, (c, w, h) => {
     const col = free ? '#3fe0cc' : '#ff7a7a';
     c.strokeStyle = free ? 'rgba(63,224,204,.9)' : 'rgba(255,122,122,.5)'; c.lineWidth = 6; c.shadowColor = col; c.shadowBlur = free ? 22 : 8; c.beginPath(); c.roundRect(8, 8, w - 16, h - 16, 60); c.stroke(); c.shadowBlur = 0;
-    c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 96px Montserrat, sans-serif'; c.fillText(id, w / 2, 140);
-    c.fillStyle = col; c.font = '400 60px Montserrat, sans-serif'; c.fillText(free ? t('free') : t('occupied'), w / 2, 230);
+    c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 92px "JetBrains Mono", monospace'; c.fillText(id, w / 2, 140);
+    c.fillStyle = col; c.font = '400 60px "Space Grotesk", sans-serif'; c.fillText(free ? t('free') : t('occupied'), w / 2, 230);
     c.strokeStyle = col; c.lineWidth = 7; const x = w / 2, y = 300; c.strokeRect(x - 26, y, 52, 40); c.beginPath(); free ? c.arc(x + 20, y, 18, Math.PI, 0) : c.arc(x, y, 18, Math.PI, 0); c.stroke();
   });
   badge.userData.free = free; return badge;
@@ -337,9 +379,9 @@ export function buildLab(scene, mats, data, mobile) {
   const topV = buildV({ glass: mats.heroGlass, depth: 3, tunnel: 0, edgeR: 0.06 }); topV.scale.setScalar(0.34); add(topV, 0, H_FACADE + h + 2.2, 0.0);
   // insegna: VITRALIA / WEB STUDIO e THE WEBSITE LAB sopra l'ingresso
   const sign = (w, hh, draw, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ map: canvasTex(1024, Math.round(1024 * hh / w), draw), transparent: true, toneMapped: false })); return add(m, 0, y, z); };
-  sign(9, 1.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '500 118px Montserrat, sans-serif'; c.letterSpacing = '34px'; c.fillStyle = gradText(c, '', w / 2, 0, 760); c.fillText('VITRALIA', w / 2 + 17, 116); c.font = '500 34px Montserrat, sans-serif'; c.letterSpacing = '22px'; c.fillStyle = '#dfe9f8'; c.fillText('WEB STUDIO', w / 2 + 11, 172); }, H_FACADE - 0.75, R_LAB + 0.05);
+  sign(9, 1.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '500 118px "Space Grotesk", sans-serif'; c.letterSpacing = '34px'; c.fillStyle = gradText(c, '', w / 2, 0, 760); c.fillText('VITRALIA', w / 2 + 17, 116); c.font = '500 34px "Space Grotesk", sans-serif'; c.letterSpacing = '22px'; c.fillStyle = '#dfe9f8'; c.fillText('WEB STUDIO', w / 2 + 11, 172); }, H_FACADE - 0.75, R_LAB + 0.05);
   const panel = add(new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.7, 0.08, 3, 0.12), mats.dark), 0, 3.55, R_LAB + 0.08);
-  sign(5, 0.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '500 64px Montserrat, sans-serif'; c.letterSpacing = '16px'; c.fillStyle = '#eef4ff'; c.fillText('THE WEBSITE LAB', w / 2 + 8, 82); }, 3.55, R_LAB + 0.14);
+  sign(5, 0.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '500 64px "Space Grotesk", sans-serif'; c.letterSpacing = '16px'; c.fillStyle = '#eef4ff'; c.fillText('THE WEBSITE LAB', w / 2 + 8, 82); }, 3.55, R_LAB + 0.14);
   // ingresso
   for (const x of [-1.9, 1.9]) add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 0.18), mats.frame), x, 1.8, R_LAB);
   // pareti di vetro tra i reparti (l'atrio centrale e il corridoio d'ingresso restano aperti)
@@ -435,8 +477,8 @@ export function buildCards(lab, mats, packages) {
     const tag = glassTag(mats, 1.55, 2.0, (c, w, h) => {
       c.strokeStyle = 'rgba(63,224,204,.85)'; c.lineWidth = 5; c.shadowColor = '#3fe0cc'; c.shadowBlur = 26; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 70); c.stroke(); c.shadowBlur = 18;
       c.strokeStyle = '#7ff0e0'; c.lineWidth = 9; c.lineJoin = 'round'; ICON[k](c, w / 2, h * 0.3, 74); c.shadowBlur = 0;
-      c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 72px Montserrat, sans-serif'; c.fillText(p.name, w / 2, h * 0.62);
-      c.fillStyle = 'rgba(235,242,255,.85)'; c.font = '400 46px Montserrat, sans-serif'; c.fillText(p.priceLabel, w / 2, h * 0.75);
+      c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 72px "Space Grotesk", sans-serif'; c.fillText(p.name, w / 2, h * 0.62);
+      c.fillStyle = 'rgba(235,242,255,.88)'; c.font = '500 40px "JetBrains Mono", monospace'; c.fillText(p.priceLabel, w / 2, h * 0.75);
     });
     const x = (i - 1.5) * 1.95, z = 2.4 - Math.abs(i - 1.5) * 0.55;
     tag.position.set(x, 1.75, z); tag.rotation.y = -(i - 1.5) * 0.16; lab.add(tag);
@@ -471,7 +513,7 @@ export function buildRocket(lab, mats, mobile) {
       for (let r = 0; r < 4; r++) for (let q = 0; q < 2; q++) { const last = r === 3; c.drawImage(hullImg, 0, last ? 0 : 0, sw, last ? sh : sh * 0.74, q * tw, r * th, tw, th); }
     }
     const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, PALETTE.blue); g.addColorStop(1, PALETTE.teal); c.fillStyle = g; c.fillRect(0, h * 0.9, w, 40); c.fillRect(0, h * 0.345, w, 16);
-    c.save(); c.translate(w * 0.25, h * 0.655); c.rotate(-Math.PI / 2); c.font = '600 72px Montserrat, sans-serif'; c.letterSpacing = '16px'; c.fillStyle = '#16203b'; c.textAlign = 'center'; c.fillText('DEPLOY WEBSITES', 0, 36); c.restore();
+    c.save(); c.translate(w * 0.25, h * 0.655); c.rotate(-Math.PI / 2); c.font = '600 72px "Space Grotesk", sans-serif'; c.letterSpacing = '16px'; c.fillStyle = '#16203b'; c.textAlign = 'center'; c.fillText('DEPLOY WEBSITES', 0, 36); c.restore();
     // la V del logo (stessa sagoma, in scala) sopra la scritta
     const vs = 0.08, ox = w * 0.25 - 845 * vs, oy = h * 0.37 - 278 * vs; const vg = c.createLinearGradient(ox, 0, ox + 1690 * vs, 0); vg.addColorStop(0, PALETTE.blue); vg.addColorStop(0.5, PALETTE.azure); vg.addColorStop(1, PALETTE.teal);
     c.fillStyle = vg; c.beginPath(); [[65, 278], [497, 278], [845, 1180], [1193, 278], [1625, 278], [1029, 1822], [662, 1822]].forEach(([x, y], i) => (i ? c.lineTo(ox + x * vs, oy + y * vs) : c.moveTo(ox + x * vs, oy + y * vs))); c.closePath(); c.fill();

@@ -9,13 +9,14 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 import { RoundedBoxGeometry } from './vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { PALETTE, C } from './palette.js';
 import { buildV, buildTunnel } from './vgeometry.js';
-import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, upgradeTexturesHD } from './world.js';
+import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, setScreenScale, upgradeTexturesHD } from './world.js';
 import { detectQuality } from './quality.js';
 import { t, tr, lang, locale, LANGS } from './i18n.js';
 import { CameraRig } from './camera.js';
 import { Sound } from './audio.js';
 import { seatPeople } from './people.js';
 import { configurator } from './configurator.js';
+import { fontsReady } from './fonts.js';
 import { buildRooms, ROOMS, ROOM_ORDER } from './rooms.js';
 
 // tutto il sito vive in una funzione asincrona: i browser meno recenti non accettano "await" fuori da una funzione
@@ -36,6 +37,7 @@ const lite = new URLSearchParams(location.search).has('lite') || store_.get('vit
 const Q = detectQuality({ coarse: matchMedia('(pointer: coarse)').matches, forced: lite ? 'low' : new URLSearchParams(location.search).get('q') });
 const mobile = Q.light; // materiali e geometrie leggeri (telefoni e computer meno potenti)
 setTextureQuality(Q.tex === 'hd' ? 'base' : Q.tex); // le texture HD arrivano dopo l'avvio
+setScreenScale(Q.tex === 'hd' ? 2 : Q.tex === 'm' ? 1 : 1.5); // schermi dei monitor più nitidi sui computer potenti
 console.info(`[Vitralia] qualità: ${Q.tier} (${Q.why})`);
 
 // ================= stato centralizzato =================
@@ -71,6 +73,7 @@ const store = {
 window.vitralia = { store, quality: Q };
 document.documentElement.lang = lang;
 for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
 for (const b of document.querySelectorAll('.langs [data-lang]')) {
   b.setAttribute('aria-pressed', b.dataset.lang === lang);
   b.addEventListener('click', () => {
@@ -100,6 +103,11 @@ let slots = cfg.slots, slotsAreDemo = cfg.slotsAreDemo !== false, bookingOff = f
 if (live) {
   try { const r = await fetch(`${cfg.api}/slots`, { cache: 'no-store' }); if (!r.ok) throw 0; slots = (await r.json()).slots; slotsAreDemo = false; }
   catch { bookingOff = true; } // il backend non risponde: si può visitare tutto, ma non prenotare
+}
+// postazioni dimostrative senza date: avvio il lunedì dopo almeno 7 giorni (poi una settimana in più per ogni postazione), online dopo i giorni di costruzione
+if (slotsAreDemo) {
+  const iso = (d) => d.toISOString().slice(0, 10), base = new Date(); base.setHours(12, 0, 0, 0); base.setDate(base.getDate() + 7); base.setDate(base.getDate() + ((8 - base.getDay()) % 7));
+  for (const list of Object.values(slots || {})) (list || []).forEach((sl, i) => { if (sl.status !== 'free' || sl.start) return; const st = new Date(base); st.setDate(st.getDate() + 7 * (i % 4)); const on = new Date(st); on.setDate(on.getDate() + (cfg.buildDays || 14)); sl.start = iso(st); sl.online = iso(on); });
 }
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
 for (const [k, p] of Object.entries(cfg.packages)) { p.name = tr('packages', k, 'name', p.name); p.desc = tr('packages', k, 'desc', p.desc); p.priceLabel = p.price == null ? t('onRequest') : `${p.from ? t('from') + ' ' : ''}CHF ${fmt(p.price)}`; }
@@ -175,6 +183,7 @@ sun.position.copy(LAB).addScaledVector(SUN_DIR, 120); sun.target.position.copy(L
 if (Q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadows, Q.shadows); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; }
 
 // ================= mondo =================
+await fontsReady(); // le scritte nella scena 3D si disegnano con i font veri, non con quelli di riserva
 const mats = makeMaterials(mobile);
 const space = buildSpace(scene, mobile);
 const moon = buildMoon(scene, mats, mobile);
@@ -196,11 +205,11 @@ scene.add(V);
 const word = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.25), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(2048, 305, (c, w, h) => {
   c.textAlign = 'center';
   const g = c.createLinearGradient(w * 0.18, 0, w * 0.82, 0); g.addColorStop(0, '#6f98ff'); g.addColorStop(0.5, '#7fc4ee'); g.addColorStop(1, '#5fe0cf');
-  c.font = '300 150px Montserrat, sans-serif'; c.letterSpacing = '62px';
+  c.font = '300 150px "Space Grotesk", sans-serif'; c.letterSpacing = '62px';
   c.shadowColor = 'rgba(80,170,255,.55)'; c.shadowBlur = 30; c.fillStyle = g; c.fillText('VITRALIA', w / 2 + 31, 160);
   c.shadowBlur = 0; c.globalCompositeOperation = 'source-atop';
   const hl = c.createLinearGradient(0, 40, 0, 170); hl.addColorStop(0, 'rgba(255,255,255,.75)'); hl.addColorStop(0.45, 'rgba(255,255,255,0)'); c.fillStyle = hl; c.fillRect(0, 0, w, 175);
-  c.globalCompositeOperation = 'source-over'; c.font = '400 52px Montserrat, sans-serif'; c.letterSpacing = '40px'; c.fillStyle = 'rgba(225,236,255,.85)'; c.fillText('WEB STUDIO', w / 2 + 20, 265);
+  c.globalCompositeOperation = 'source-over'; c.font = '400 52px "Space Grotesk", sans-serif'; c.letterSpacing = '40px'; c.fillStyle = 'rgba(225,236,255,.85)'; c.fillText('WEB STUDIO', w / 2 + 20, 265);
 }) }));
 word.position.set(0, -5.55, 0.4); scene.add(word);
 
@@ -218,7 +227,7 @@ scene.add(tunnel);
 // Carta d'imbarco: lastra di vetro vero agganciata alla camera, dietro al testo HTML.
 const passMat = mobile
   ? new THREE.MeshPhysicalMaterial({ color: 0x14223f, roughness: 0.25, transparent: true, opacity: 0.86, clearcoat: 1, envMapIntensity: 1.3, depthWrite: false })
-  : new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, roughness: 0.36, thickness: 1.6, ior: 1.5, attenuationColor: new THREE.Color(0x24406e), attenuationDistance: 0.9, clearcoat: 0.4, clearcoatRoughness: 0.1, envMapIntensity: 1.1, specularIntensity: 0.25 });
+  : new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, roughness: 0.52, thickness: 2.2, ior: 1.5, attenuationColor: new THREE.Color(0x1d3866), attenuationDistance: 0.65, clearcoat: 0.4, clearcoatRoughness: 0.1, envMapIntensity: 1.1, specularIntensity: 0.25 });
 const passSlab = new THREE.Mesh(new THREE.BufferGeometry(), passMat); passSlab.visible = false; passSlab.renderOrder = 10; cam.add(passSlab);
 const PASS_D = 1.0;
 function fitPass() {
@@ -251,7 +260,7 @@ const dust = (() => {
 })();
 comet.visible = false; scene.add(comet);
 const impact = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6),
-  map: canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, 'rgba(210,255,248,.95)'); g.addColorStop(0.35, 'rgba(63,224,204,.55)'); g.addColorStop(0.7, 'rgba(35,146,210,.18)'); g.addColorStop(1, 'rgba(35,146,210,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }) })); impact.visible = false; scene.add(impact); window.vitralia.impact = impact; // il lampo dove il razzo cade sull'Europa window.vitralia.comet = comet;
+  map: canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, 'rgba(210,255,248,.95)'); g.addColorStop(0.35, 'rgba(63,224,204,.55)'); g.addColorStop(0.7, 'rgba(35,146,210,.18)'); g.addColorStop(1, 'rgba(35,146,210,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }) })); impact.visible = false; scene.add(impact); window.vitralia.impact = impact; window.vitralia.comet = comet; // il lampo dove il razzo cade sull'Europa
 space.orbit.material.color = new THREE.Color(PALETTE.teal).multiplyScalar(2.2);
 space.orbit.visible = false;
 
@@ -260,16 +269,17 @@ const ui = { say: $('#say'), tag: $('#tag'), dock: $('#dock'), pass: $('#pass'),
 let sayT = 0;
 function say(t, ms = 0) { clearTimeout(sayT); ui.say.classList.remove('on'); if (!t) return; setTimeout(() => { ui.say.textContent = t; ui.say.classList.add('on'); }, 250); if (ms) sayT = setTimeout(() => ui.say.classList.remove('on'), ms); }
 function dock(items) {
-  ui.dock.innerHTML = ''; if (!items) { ui.dock.classList.remove('on'); return; }
-  for (const it of items) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'opt' + (it.cls ? ' ' + it.cls : ''); b.innerHTML = it.html;
+  ui.dock.innerHTML = ''; if (!items) { ui.dock.classList.remove('on', 'solo'); return; }
+  ui.dock.classList.toggle('solo', items.length === 1); // una sola scelta: diventa l'invito principale
+  items.forEach((it, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'opt' + (it.cls ? ' ' + it.cls : ''); b.innerHTML = it.html; b.style.setProperty('--i', i);
     if (it.label) b.setAttribute('aria-label', it.label);
     if (it.disabled) b.setAttribute('aria-disabled', 'true');
     b.addEventListener('click', () => { if (!it.disabled) it.on(); });
     if (it.hover) { for (const [ev, v] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) b.addEventListener(ev, () => it.hover(v)); }
     ui.dock.append(b);
-  }
-  ui.dock.classList.add('on');
+  });
+  ui.dock.classList.remove('on'); void ui.dock.offsetWidth; ui.dock.classList.add('on'); // riparte l'animazione d'ingresso
 }
 const sound = new Sound();
 window.vitralia.sound = sound; window.vitralia.lab = lab; window.vitralia.people = people; window.vitralia.openDept = (k) => openDept(k);
@@ -284,6 +294,14 @@ function pickAt(e) {
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
   const hit = ray.intersectObjects(picks.map((p) => p.obj), false)[0];
   return hit ? picks.find((p) => p.obj === hit.object) : null;
+}
+// v2: la camera segue appena il mouse (sguardo vivo, mai con reduced-motion né al tocco)
+if (!reduce && matchMedia('(pointer: fine)').matches) addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; rig.pointer.set((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1)); }, { passive: true });
+// pulsante principale "magnetico": si avvicina al puntatore (un solo elemento per schermata, forza limitata)
+if (!reduce && matchMedia('(pointer: fine)').matches) {
+  const mg = $('#go');
+  mg.addEventListener('pointermove', (e) => { const r = mg.getBoundingClientRect(); mg.style.translate = `${((e.clientX - r.left - r.width / 2) * 0.12).toFixed(1)}px ${((e.clientY - r.top - r.height / 2) * 0.25).toFixed(1)}px`; });
+  mg.addEventListener('pointerleave', () => { mg.style.translate = ''; });
 }
 canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const p = pickAt(e); if (p !== hovered) { hovered?.hover?.(false); hovered = p; p?.hover?.(true); } canvas.style.cursor = p && !p.disabled ? 'pointer' : ''; });
 canvas.addEventListener('click', (e) => { const p = pickAt(e); if (p && !p.disabled) p.on(); else if (store.state === 'INTRO') enter(); });
@@ -458,7 +476,7 @@ function seatsReady(k) {
 }
 function hoverSeat(s, on, info) { seatFocus = on ? s : null; s.badge.scale.setScalar(on ? 1.25 : 1); if (on) tagAt(s.g.localToWorld(new THREE.Vector3(0, 2.35, 0)), '', info); else tagAt(null); }
 let seatScreenOld = null, seatActive = null;
-function resetSeat() { if (seatActive && seatScreenOld) { seatActive.scr.material.map = seatScreenOld; } seatActive = seatScreenOld = null; }
+function resetSeat() { if (seatActive) seatActive.badge.visible = true; if (seatActive && seatScreenOld) { seatActive.scr.material.map = seatScreenOld; } seatActive = seatScreenOld = null; }
 function chooseSeat(s) {
   if (!store.go('BOARDING_PASS', { slot: s.slot })) return;
   picks = []; dock(null); say(null); tagAt(null); seatFocus = null;
@@ -477,7 +495,7 @@ function chooseSeat(s) {
 
 // 6 - la carta d'imbarco
 function passOn() {
-  say(null);
+  say(null); if (seatActive) seatActive.badge.visible = false; // la targhetta luminosa dietro la carta disturberebbe la lettura
   const { dept: k, slot } = store.ctx, p = cfg.packages[k];
   $('#fDept').textContent = p.name; $('#fSlot').textContent = slot.id;
   $('#fStart').textContent = date(slot.start); $('#fOnline').textContent = date(slot.online);
@@ -760,7 +778,7 @@ function frame() {
     conf.anchor(((v.x + 1) / 2) * innerWidth, Math.min(((1 - v.y) / 2) * innerHeight + 6, innerHeight - hh - 12));
   }
   people.tick(dt, lab.lab.visible);
-  rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); // il cielo è infinitamente lontano dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0);
+  rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); if (space.stars.userData.twinkle) space.stars.userData.twinkle.value = reduce ? 0 : now; dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0); // il cielo è infinitamente lontano; la polvere segue la camera
   if (ui.tag._w) placeTag();
   composer.render(dt);
   // qualità adattiva: se il dispositivo fatica, si riduce la risoluzione

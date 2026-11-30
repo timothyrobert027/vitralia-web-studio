@@ -37,11 +37,11 @@ function tileTexture(f, on) {
     c.fillStyle = on ? 'rgba(14,60,70,.9)' : 'rgba(16,26,48,.86)'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 34); c.fill();
     c.lineWidth = on ? 5 : 3; c.strokeStyle = col; if (!on) c.setLineDash([14, 10]); c.shadowColor = '#3fe0cc'; c.shadowBlur = on ? 24 : 0; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 34); c.stroke(); c.setLineDash([]); c.shadowBlur = 0;
     if (img.complete && img.naturalWidth) c.drawImage(img, 34, h / 2 - 48, 96, 96);
-    c.fillStyle = on ? '#ffffff' : 'rgba(225,235,250,.7)'; c.font = '500 44px Montserrat, sans-serif'; c.textBaseline = 'middle';
+    c.fillStyle = on ? '#ffffff' : 'rgba(225,235,250,.7)'; c.font = '500 44px "Space Grotesk", sans-serif'; c.textBaseline = 'middle';
     const lab = tr('features', f.id, 'label', f.label), words = lab.split(' '); let l1 = lab, l2 = '';
     if (c.measureText(lab).width > 330) { let i = words.length - 1; while (i > 0 && c.measureText(words.slice(0, i).join(' ')).width > 330) i--; l1 = i ? words.slice(0, i).join(' ') : lab; l2 = i ? words.slice(i).join(' ') : ''; }
     // parole lunghe (tedesco, francese): il testo si rimpicciolisce finché sta nel pezzo
-    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 330) { fs -= 2; c.font = `500 ${fs}px Montserrat, sans-serif`; }
+    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 330) { fs -= 2; c.font = `500 ${fs}px "Space Grotesk", sans-serif`; }
     if (l2) { c.fillText(l1, 150, h / 2 - 24); c.fillText(l2, 150, h / 2 + 26); } else c.fillText(l1, 150, h / 2);
   }
   img.onload = () => { draw(tex.image.getContext('2d')); tex.needsUpdate = true; };
@@ -63,8 +63,8 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
     const slab = new THREE.Mesh(new RoundedBoxGeometry(3.6, 2.45, 0.06, 4, 0.16), slabMat); slab.position.y = 2.05; slab.renderOrder = 1; g.add(slab);
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new RoundedBoxGeometry(3.6, 2.45, 0.06, 2, 0.16), 30), new THREE.LineBasicMaterial({ color: 0x7ff0e0, transparent: true, opacity: 0.55 })); edge.position.copy(slab.position); g.add(edge);
     const title = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.52), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(2048, 324, (c, w, h) => { c.scale(2, 2); h = 162;
-      c.textBaseline = 'middle'; c.font = '500 56px Montserrat, sans-serif'; c.fillStyle = '#ffffff'; c.letterSpacing = '6px'; c.fillText(tr('rooms', k, 'name', ROOMS[k].name).toUpperCase(), 10, 52);
-      c.letterSpacing = '0px'; c.font = '400 36px Montserrat, sans-serif'; c.fillStyle = 'rgba(160,240,230,.9)'; c.fillText(tr('rooms', k, 'sub', ROOMS[k].sub), 12, 118);
+      c.textBaseline = 'middle'; c.font = '500 56px "Space Grotesk", sans-serif'; c.fillStyle = '#ffffff'; c.letterSpacing = '6px'; c.fillText(tr('rooms', k, 'name', ROOMS[k].name).toUpperCase(), 10, 52);
+      c.letterSpacing = '0px'; c.font = '400 36px "Space Grotesk", sans-serif'; c.fillStyle = 'rgba(160,240,230,.9)'; c.fillText(tr('rooms', k, 'sub', ROOMS[k].sub), 12, 118);
     }) }));
     title.position.set(0, 2.92, 0.05); title.renderOrder = 6; g.add(title);
     const halo = { intensity: 0 };
@@ -118,7 +118,7 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
     for (const a of asmTiles) { lab.remove(a.m); }
     asmTiles.length = 0;
     asmTitleTex?.dispose();
-    asmTitleTex = canvasTex(1100, 100, (c, w, h) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '500 52px Montserrat, sans-serif'; const g = c.createLinearGradient(w * 0.2, 0, w * 0.8, 0); g.addColorStop(0, '#8fb4ff'); g.addColorStop(1, '#6ff0de'); c.fillStyle = g; c.fillText((name && name.trim() ? t('siteOf', { n: name.trim() }) : t('yourSite')).toUpperCase(), w / 2, h / 2); });
+    asmTitleTex = canvasTex(1100, 100, (c, w, h) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '500 52px "Space Grotesk", sans-serif'; const g = c.createLinearGradient(w * 0.2, 0, w * 0.8, 0); g.addColorStop(0, '#8fb4ff'); g.addColorStop(1, '#6ff0de'); c.fillStyle = g; c.fillText((name && name.trim() ? t('siteOf', { n: name.trim() }) : t('yourSite')).toUpperCase(), w / 2, h / 2); });
     asmTitle.material.map = asmTitleTex; asmTitle.material.needsUpdate = true;
     asm.visible = true; asm.userData.t0 = now();
     const cols = 4, n = ids.length, rows = Math.ceil(n / cols), sc = 0.72;

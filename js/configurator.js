@@ -51,7 +51,7 @@ export function configurator(opts) {
         <div class="pv-bar"><i></i><i></i><i></i><span>${slug()}</span></div>
         <div class="pv-page">
           <header class="pv-head"><b>${name}</b><nav>${nav.map((n) => `<span>${esc(n)}</span>`).join('')}</nav>
-            ${on('langs') ? '<span class="pv-lang">IT · DE · FR · EN</span>' : ''}${on('login') ? `<span class="pv-login">${t('pvLogin')}</span>` : ''}${on('shop') ? '<span class="pv-cart">🛒 2</span>' : ''}</header>
+            ${on('langs') ? '<span class="pv-lang">IT · DE · FR · EN</span>' : ''}${on('login') ? `<span class="pv-login">${t('pvLogin')}</span>` : ''}${on('shop') ? '<span class="pv-cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg> 2</span>' : ''}</header>
           <section class="pv-hero"><h3>${esc(h1)}</h3><span class="pv-btn">${esc(on('booking') ? cta : on('shop') ? t('pvToShop') : t('pvContactUs'))}</span></section>
           ${on('booking') ? `<section class="pv-blk pv-cal"><b>${t('pvBookOnline')}</b><div>${Array.from({ length: 14 }, (_, i) => `<span class="${[3, 6, 9].includes(i) ? 'free' : ''}">${i + 1}</span>`).join('')}</div></section>` : ''}
           ${on('shop') ? `<section class="pv-blk pv-shop"><b>${t('pvShop')}</b><div>${[1, 2, 3].map(() => `<span><i></i>CHF —${on('payments') ? `<em>${t('pvBuy')}</em>` : ''}</span>`).join('')}</div>${on('payments') ? '<small>Visa · Mastercard · TWINT</small>' : ''}</section>` : ''}

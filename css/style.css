@@ -1,6 +1,12 @@
 /* Vitralia: interfaccia quasi invisibile. Tipografia sottile, un solo bottone pieno, vetro vero dietro la carta d'imbarco (disegnato in WebGL). */
 :root{--blue:#2f6bff;--azure:#2392d2;--teal:#17b8a6;--navy:#16203b;--night:#04070f;--white:#eef4ff;--mute:rgba(238,244,255,.62);--line:rgba(238,244,255,.14);
-  --grad:linear-gradient(90deg,var(--blue),var(--azure),var(--teal));--font:"Montserrat",ui-sans-serif,system-ui,-apple-system,sans-serif;color-scheme:dark}
+  --grad:linear-gradient(90deg,var(--blue),var(--azure),var(--teal));--font:"DM Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;color-scheme:dark;
+  /* v2: sistema di design (UI UX Pro Max, profilo immersivo "space tech") */
+  --display:"Space Grotesk","DM Sans",ui-sans-serif,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --accent:#3fe0cc;--accent-2:#5fd0ff;--accent-soft:rgba(63,224,204,.16);--ring:#8fc0ff;--warn:#ffcf8a;--danger:#ff8a8a;
+  --glass:rgba(10,18,36,.56);--glass-strong:rgba(8,15,30,.9);--edge:rgba(160,230,255,.22);--edge-hot:rgba(127,240,224,.6);
+  --ease-out:cubic-bezier(.16,1,.3,1);--ease-io:cubic-bezier(.65,0,.35,1);--ease-spring:cubic-bezier(.3,1.5,.5,1);
+  --d1:150ms;--d2:240ms;--d3:420ms;--d4:700ms;--r-sm:10px;--r-md:16px;--r-lg:26px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:15px/1.5 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
@@ -294,7 +300,7 @@ html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:1
 .proof blockquote{margin:0;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.05);font-size:13px;color:#eef4ff}
 .proof cite{display:block;margin-top:4px;font-style:normal;font-size:11.5px;color:var(--mute)}
 .proof .guar{margin:0;text-align:center;font-size:12.5px;color:#9ff0e4}
-#go{animation:invite 2.8s ease-in-out 1.5s infinite}
+#go{animation:invite 2.8s ease-in-out 1.5s infinite;transition:translate .35s var(--ease-spring),filter var(--d2),transform var(--d1)}
 @keyframes invite{0%,100%{box-shadow:0 0 28px rgba(63,224,204,.45)}50%{box-shadow:0 0 46px rgba(63,224,204,.85)}}
 #go[disabled]{opacity:.6;animation:none}
 @media (prefers-reduced-motion:reduce){#go,.scarce::before{animation:none}}
@@ -310,3 +316,127 @@ html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:1
   #pass .route{margin:14px 0 12px}#pass .fields>div{padding:5px 0}
 }
 .rec .days{color:#cfdcf0!important;font-size:12.5px}
+
+/* =====================================================================
+   VITRALIA 2.0: livello di design (UI UX Pro Max)
+   Stile: esperienza immersiva + HUD fantascientifico discreto. Titoli Space Grotesk,
+   testi DM Sans, dati in JetBrains Mono. Un solo accento (verde acqua del logo),
+   linee sottili, vetro scuro, movimenti con curve "expo" e rispetto di reduced-motion.
+   ===================================================================== */
+body{font-size:15px;font-feature-settings:"ss01","cv11";text-rendering:optimizeLegibility}
+::selection{background:rgba(63,224,204,.35);color:#fff}
+.brand{font-family:var(--display);font-weight:500;letter-spacing:.42em}
+.lnk{min-height:44px;transition:color var(--d2) var(--ease-out),background var(--d2) var(--ease-out)}
+.tools .lnk:hover{background:rgba(255,255,255,.06)}
+:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+
+/* frase guida in alto: entra sfocata e sale, come un titolo di film */
+#say{font-family:var(--display);font-weight:400;font-size:clamp(22px,2.6vw,36px);letter-spacing:-.015em;line-height:1.15;
+  transform:translateY(10px);filter:blur(8px);transition:opacity var(--d4) var(--ease-out),transform var(--d4) var(--ease-out),filter var(--d4) var(--ease-out)}
+#say.on{transform:none;filter:none}
+/* alone scuro dietro la frase: resta leggibile anche sopra i montanti luminosi della cupola */
+#say::before{content:"";position:absolute;left:50%;top:50%;width:min(760px,96%);height:190%;transform:translate(-50%,-50%);z-index:-1;background:radial-gradient(closest-side,rgba(4,7,15,.55),rgba(4,7,15,0));pointer-events:none}
+
+/* etichetta che segue gli oggetti 3D: piccola capsula di vetro */
+#tag{padding:8px 14px 9px;border-radius:12px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-shadow:none}
+#tag b{font-family:var(--display);font-weight:500}
+#tag b:empty{display:none}
+#tag span{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;color:#cfe6f5}
+
+/* barra delle scelte: vetro con filo di luce in alto, opzioni che arrivano in sequenza */
+#dock{gap:4px;padding:5px;background:linear-gradient(90deg,transparent,rgba(127,240,224,.55),transparent) top center/70% 1px no-repeat,var(--glass);
+  border-color:var(--edge);box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);transform:translateX(-50%) translateY(12px);
+  transition:opacity var(--d3) var(--ease-out),transform var(--d3) var(--ease-out)}
+#dock.on{transform:translateX(-50%)}
+.opt{min-height:44px;padding:10px 18px;font-weight:500;letter-spacing:.005em;transition:background var(--d1) var(--ease-out),color var(--d1),transform var(--d1) var(--ease-out)}
+#dock.on .opt{animation:optIn var(--d3) var(--ease-out) both;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
+@keyframes optIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.opt small{font-family:var(--mono);font-size:11px;letter-spacing:.02em;font-weight:400}
+.opt:hover,.opt.hot{background:rgba(127,240,224,.1)}
+.opt:active{transform:scale(.97)}
+.opt.busy:active{transform:none}
+.opt.back{font-weight:400}
+/* una sola scelta: diventa l'invito principale */
+#dock.solo{padding:4px;border-color:var(--edge-hot);box-shadow:0 0 0 1px rgba(63,224,204,.12),0 0 40px rgba(63,224,204,.22),0 20px 50px rgba(0,0,0,.35)}
+#dock.solo .opt{padding:12px 26px;font-family:var(--display);font-size:16px;letter-spacing:.01em}
+#dock.solo .opt::after{content:"";width:16px;height:16px;margin-left:2px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;
+  transition:transform var(--d2) var(--ease-out)}
+#dock.solo .opt:hover::after{transform:translateX(3px)}
+#dock.solo.on{animation:soloGlow 3.2s ease-in-out 1.2s infinite}
+@keyframes soloGlow{50%{box-shadow:0 0 0 1px rgba(63,224,204,.25),0 0 56px rgba(63,224,204,.4),0 20px 50px rgba(0,0,0,.35)}}
+
+/* pulsanti */
+.btn{position:relative;overflow:hidden;font-family:var(--display);font-weight:500;letter-spacing:.005em;border-radius:16px;min-height:48px;
+  transition:filter var(--d2) var(--ease-out),transform var(--d1) var(--ease-out),box-shadow var(--d2) var(--ease-out)}
+.btn::before{content:"";position:absolute;top:0;bottom:0;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-18deg);transition:left .7s var(--ease-out);pointer-events:none}
+.btn:hover::before{left:120%}
+.btn:hover{filter:brightness(1.06)}.btn:active{transform:scale(.97)}
+.pill{min-height:44px;transition:background var(--d2) var(--ease-out),border-color var(--d2) var(--ease-out),transform var(--d1)}
+.pill:hover{border-color:var(--edge-hot)}.pill:active{transform:scale(.97)}
+
+/* carta d'imbarco: angoli da mirino, dati in carattere da strumento, codice a barre decorativo */
+#pass{--c:rgba(127,240,224,.75);
+  background:linear-gradient(var(--c),var(--c)) top 14px left 14px/16px 1.5px no-repeat,linear-gradient(var(--c),var(--c)) top 14px left 14px/1.5px 16px no-repeat,
+  linear-gradient(var(--c),var(--c)) top 14px right 14px/16px 1.5px no-repeat,linear-gradient(var(--c),var(--c)) top 14px right 14px/1.5px 16px no-repeat,
+  linear-gradient(var(--c),var(--c)) bottom 14px left 14px/16px 1.5px no-repeat,linear-gradient(var(--c),var(--c)) bottom 14px left 14px/1.5px 16px no-repeat,
+  linear-gradient(var(--c),var(--c)) bottom 14px right 14px/16px 1.5px no-repeat,linear-gradient(var(--c),var(--c)) bottom 14px right 14px/1.5px 16px no-repeat;
+  filter:blur(6px);transition:opacity var(--d4) var(--ease-out) .15s,filter var(--d4) var(--ease-out) .15s}
+#pass.on{filter:none}
+.pass-brand>span{font-family:var(--display)}
+.pass-kind{font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.16em}
+.barcode{display:inline-block;width:64px;height:18px;opacity:.75;background:repeating-linear-gradient(90deg,#dfe9f8 0 2px,transparent 2px 4px,#dfe9f8 4px 5px,transparent 5px 8px,#dfe9f8 8px 11px,transparent 11px 12px)}
+.pass-head{font-family:var(--display);letter-spacing:-.01em}
+.route b{font-family:var(--display);font-weight:600;letter-spacing:.02em}
+.route small{font-family:var(--mono);font-size:11px;letter-spacing:.02em}
+.route i span{border-top:0;height:2px;background:repeating-linear-gradient(90deg,rgba(63,224,204,.9) 0 8px,transparent 8px 14px);background-size:14px 2px;animation:dash .9s linear infinite}
+@keyframes dash{to{background-position:14px 0}}
+.fields dt{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#a9c2dc}
+.fields dd{font-family:var(--mono);font-weight:500;font-size:clamp(14px,1.5vw,16px);letter-spacing:.01em}
+.dep-hero b{font-family:var(--display)}
+.dep-hero{border-style:dashed}
+
+/* pagamento: vetro scuro coerente con il resto (non più un foglio bianco) */
+.ov{background:rgba(2,5,14,.55);animation:fadeIn var(--d3) var(--ease-out)}
+.sheet{background:linear-gradient(180deg,rgba(16,28,54,.96),rgba(8,15,30,.97));color:var(--white);border:1px solid var(--edge);box-shadow:0 40px 120px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.1);animation:sheetIn var(--d3) var(--ease-out)}
+.sheet h2{font-family:var(--display);color:#fff}.sheet p{color:#c4d3e6}.sheet .amt{font-family:var(--display);font-weight:400;color:#fff}
+.sheet .lnk{color:var(--mute)}.sheet .lnk:hover{color:#fff}.sheet .small{color:var(--mute)}
+.sheet .btn{color:#04141a;background:linear-gradient(90deg,var(--accent),var(--accent-2));box-shadow:0 0 28px rgba(63,224,204,.35)}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes sheetIn{from{opacity:0;transform:translateY(16px) scale(.98)}}
+
+/* configuratore */
+.cfg-body h2,.room-head h2{font-family:var(--display);letter-spacing:-.01em}
+.cfg-steps,.room-head small{font-family:var(--mono);letter-spacing:.04em}
+.feat{transition:background var(--d1) var(--ease-out),border-color var(--d1) var(--ease-out),box-shadow var(--d2),transform var(--d1) var(--ease-out)}
+.feat:hover{border-color:rgba(127,240,224,.45);background:rgba(255,255,255,.08)}
+.chip{min-height:40px;transition:background var(--d1),border-color var(--d1),transform var(--d1)}
+.chip:hover{border-color:rgba(127,240,224,.5)}.chip:active{transform:scale(.97)}
+.rec b{font-family:var(--display)}
+.fld input,.fld textarea{transition:border-color var(--d1),box-shadow var(--d2)}
+.cfg-scroll{scrollbar-color:rgba(127,240,224,.35) transparent}
+.pv-cart svg{width:11px;height:11px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* finale */
+#final .orbit-title{font-family:var(--display);font-weight:500;letter-spacing:.06em}
+#final .orbit-brand{font-family:var(--display)}
+#final .orbit-claim{font-family:var(--mono);letter-spacing:.24em}
+
+/* caricamento: la V si disegna, poi il nome */
+#loading{align-content:center;gap:22px}
+#loading .ld-v{width:64px;height:72px;overflow:visible}
+#loading .ld-v path{fill:none;stroke:url(#lg);stroke-width:70;stroke-linejoin:miter;stroke-dasharray:6000;stroke-dashoffset:6000;animation:draw 1.8s var(--ease-io) forwards,breathe 2.4s ease-in-out 1.8s infinite}
+#loading b{font-family:var(--display);font-weight:400;font-size:13px;letter-spacing:.6em;padding-left:.6em;color:#dfe9f8;opacity:0;animation:fadeUp .9s var(--ease-out) .6s forwards}
+#loading span{width:140px}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes breathe{50%{opacity:.65}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+@media (prefers-reduced-motion:reduce){
+  #say,#pass{filter:none!important;transform:none;transition:opacity .3s}
+  #say{transform:none}
+  #dock{transform:translateX(-50%)!important}#dock.on .opt,#dock.solo.on,.ov,.sheet,.route i span{animation:none!important}
+  .btn::before{display:none}
+  #loading .ld-v path{animation:none;stroke-dashoffset:0}#loading b{animation:none;opacity:1}
+}
