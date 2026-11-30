@@ -11,20 +11,31 @@ export class Sound {
   constructor() { this.on = false; this.ctx = null; this.buf = {}; this.state = 'INITIAL'; this.duckUntil = 0; }
   toggle() { this.on = !this.on; if (this.on) this.start(); else this.stop(); return this.on; }
   start() {
+    this.unlock();
     if (!this.ctx) this.init();
-    this.ctx.resume(); this.master.gain.setTargetAtTime(0.9, this.ctx.currentTime, 0.5); this.scene(this.state);
+    this.ctx.resume(); this.master.gain.setTargetAtTime(1, this.ctx.currentTime, 0.5); this.scene(this.state);
+    setTimeout(() => this.chime(1046), 120); // conferma udibile: l'audio è acceso
   }
-  stop() { if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25); }
+  // iPhone/iPad: con l'interruttore silenzioso attivo Safari zittisce Web Audio. Dichiarare la sessione come
+  // riproduzione (Safari 17+) o far suonare un <audio> muto la sposta sul canale media, che il silenzioso non tocca.
+  unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (!this.keep) { const a = this.keep = document.createElement('audio'); a.setAttribute('playsinline', ''); a.loop = true; a.src = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='; }
+    const pr = this.keep.play(); if (pr && pr.catch) pr.catch(() => {});
+  }
+  stop() { if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25); if (this.keep) this.keep.pause(); }
   init() {
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     // catena finale: compressore morbido per un volume uniforme su ogni dispositivo
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.3; comp.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.3; const mk = c.createGain(); mk.gain.value = 1.5; comp.connect(mk); mk.connect(c.destination); // guadagno di compensazione: volume pieno anche su altoparlanti piccoli
     this.master = c.createGain(); this.master.gain.value = 0; this.master.connect(comp);
     this.music = c.createGain(); this.music.gain.value = 0; this.music.connect(this.master);
     this.fx = c.createGain(); this.fx.gain.value = 0.9; this.fx.connect(this.master);
     this.amb = c.createGain(); this.amb.gain.value = 0; this.amb.connect(this.master);
     // riverbero leggero per i chime: risposta all'impulso generata, nessun file
     this.verb = c.createConvolver(); this.verb.buffer = this.impulse(2.6); const vg = c.createGain(); vg.gain.value = 0.5; this.verb.connect(vg); vg.connect(this.fx);
+    // vecchi Safari: il contesto si sblocca solo suonando qualcosa dentro il tocco dell'utente
+    const z = c.createBufferSource(); z.buffer = c.createBuffer(1, 1, 22050); z.connect(c.destination); z.start(0);
     this.pad();
     for (const k in FILES) this.load(k);
     document.addEventListener('visibilitychange', () => { if (!this.on) return; if (document.hidden) c.suspend(); else c.resume(); });
@@ -55,12 +66,12 @@ export class Sound {
     this.state = state; if (!this.ctx) return;
     const c = this.ctx, now = c.currentTime, lvl = MUSIC[state] || 0;
     if (now < this.duckUntil) return; // il razzo ha la precedenza: la musica torna dopo
-    this.music.gain.setTargetAtTime(lvl * 0.55, now, lvl ? 1.2 : 0.6);
+    this.music.gain.setTargetAtTime(lvl, now, lvl ? 1.2 : 0.6);
     this.amb.gain.setTargetAtTime(lvl ? 0 : 1, now, lvl ? 1.5 : 0.8);
   }
   duck(sec, to = 0.12) {
     if (!this.ctx) return; const c = this.ctx, now = c.currentTime;
-    this.duckUntil = now + sec; this.music.gain.setTargetAtTime(to * 0.55, now, 0.4);
+    this.duckUntil = now + sec; this.music.gain.setTargetAtTime(to, now, 0.4);
     clearTimeout(this.unduck); this.unduck = setTimeout(() => { this.duckUntil = 0; this.scene(this.state); }, sec * 1000);
   }
   arrive() { if (!this.ctx) return; clearTimeout(this.unduck); this.duckUntil = 0; this.scene(this.state); } // in orbita la musica riparte
@@ -70,8 +81,8 @@ export class Sound {
     s.connect(g); g.connect(this.fx); s.start(c.currentTime + delay); return true;
   }
   pad() { // ambiente spaziale dell'intro: accordo lento e filtrato che respira
-    const c = this.ctx, f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(this.amb);
-    [55, 82.4, 110, 164.8, 220].forEach((hz, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = hz; o.detune.value = (i - 2) * 4; g.gain.value = 0.035 / (i + 1); const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.05 + i * 0.02; lg.gain.value = 0.02 / (i + 1); l.connect(lg); lg.connect(g.gain); l.start(); o.connect(g); g.connect(f); o.start(); });
+    const c = this.ctx, f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400; f.connect(this.amb);
+    [55, 82.4, 110, 164.8, 220].forEach((hz, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = hz; o.detune.value = (i - 2) * 4; g.gain.value = 0.09 / (i + 1); const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.05 + i * 0.02; lg.gain.value = 0.045 / (i + 1); l.connect(lg); lg.connect(g.gain); l.start(); o.connect(g); g.connect(f); o.start(); });
   }
   noise(dur, from, to, gain = 0.25, type = 'bandpass') { // soffio filtrato
     if (!this.on || !this.ctx) return; const c = this.ctx, n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
@@ -81,7 +92,7 @@ export class Sound {
   // chime di vetro: due parziali armoniche più una inarmonica, attacco morbido e coda nel riverbero
   chime(hz = 880) {
     if (!this.on || !this.ctx) return; const c = this.ctx, t = c.currentTime;
-    [[1, 0.05, 0], [2.0, 0.018, 0.012], [2.76, 0.012, 0.02], [1.5, 0.03, 0.07]].forEach(([m, a, dt]) => {
+    [[1, 0.12, 0], [2.0, 0.045, 0.012], [2.76, 0.03, 0.02], [1.5, 0.07, 0.07]].forEach(([m, a, dt]) => {
       const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = hz * m;
       g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(a, t + dt + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 2.2);
       o.connect(g); g.connect(this.fx); g.connect(this.verb); o.start(t + dt); o.stop(t + dt + 2.3);
