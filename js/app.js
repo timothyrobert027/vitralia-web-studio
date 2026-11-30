@@ -196,6 +196,8 @@ const cards = buildCards(lab.lab, mats, cfg.packages);
 const rk = buildRocket(lab.lab, mats, mobile);
 const rooms = buildRooms({ lab: lab.lab, mats, features: cfg.features || [], seats: lab.seats, mobile });
 store.on((st) => { const v = ROOMS_VISIBLE.has(st); for (const x of Object.values(rooms.stations)) x.g.visible = v; });
+// nelle sale del configuratore le targhette delle postazioni si nascondono: comparivano attraverso le lavagne di vetro
+store.on((st) => { const hide = st === 'FEATURE_SELECTION' || st === 'PREVIEW_FLIGHT'; for (const list of Object.values(lab.seats)) for (const s of list) s.badge.visible = !hide; });
 
 // La V: a 20 unità gli strati in profondità si sommano e ricompongono esattamente il logo.
 const V_DEPTH = 20, ANCHOR_Y = -(1271 - 1150) / 154.4; // asse di convergenza degli strati (vgeometry.js)
@@ -267,7 +269,10 @@ space.orbit.visible = false;
 // ================= interfaccia =================
 const ui = { say: $('#say'), tag: $('#tag'), dock: $('#dock'), pass: $('#pass'), pay: $('#pay'), final: $('#final') };
 let sayT = 0;
-function say(t, ms = 0) { clearTimeout(sayT); ui.say.classList.remove('on'); if (!t) return; setTimeout(() => { ui.say.textContent = t; ui.say.classList.add('on'); }, 250); if (ms) sayT = setTimeout(() => ui.say.classList.remove('on'), ms); }
+// la frase guida entra parola per parola (i lettori di schermo leggono la frase intera dall'etichetta)
+const words = (t) => t.split(/\s+/).filter(Boolean).map((w, i) => `<span class="w" style="--i:${i}">${w.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</span>`).join(' ');
+let sayIn = 0;
+function say(t, ms = 0) { clearTimeout(sayT); clearTimeout(sayIn); ui.say.classList.remove('on'); if (!t) return; sayIn = setTimeout(() => { ui.say.innerHTML = words(t); ui.say.setAttribute('aria-label', t); void ui.say.offsetWidth; ui.say.classList.add('on'); }, 250); if (ms) sayT = setTimeout(() => ui.say.classList.remove('on'), ms); }
 function dock(items) {
   ui.dock.innerHTML = ''; if (!items) { ui.dock.classList.remove('on', 'solo'); return; }
   ui.dock.classList.toggle('solo', items.length === 1); // una sola scelta: diventa l'invito principale
@@ -283,7 +288,8 @@ function dock(items) {
 }
 const sound = new Sound();
 window.vitralia.sound = sound; window.vitralia.lab = lab; window.vitralia.people = people; window.vitralia.openDept = (k) => openDept(k);
-store.on((next) => sound.scene(next)); // musica lounge nel laboratorio, ambiente nel viaggio
+store.on((next) => sound.scene(next));
+store.on((st) => { $('#skip').hidden = !['INITIAL', 'INTRO', 'PORTAL'].includes(st); }); // "Salta" serve solo prima del laboratorio: dopo sarebbe un pulsante che non fa nulla // musica lounge nel laboratorio, ambiente nel viaggio
 $('#sound').addEventListener('click', (e) => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? t('audioOn') : t('audio'); });
 
 // ================= scelta con il puntatore =================
@@ -532,6 +538,7 @@ function passOn() {
   up.textContent = (k === 'start' || k === 'business') && p.price != null ? t('toPremiumDiff', { d: fmt(prem.price - p.price) }) : t('changeDept');
   ui.pass.hidden = false; requestAnimationFrame(() => { fitPass(); passSlab.visible = true; ui.pass.classList.add('on'); go.focus({ preventScroll: true }); });
 }
+$('#pass').addEventListener('pointermove', (e) => { if (reduce || e.pointerType !== 'mouse') return; const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`); });
 function passOff() { ui.pass.classList.remove('on'); ui.pass.hidden = true; passSlab.visible = false; }
 $('#change').addEventListener('click', () => { const k = store.ctx.dept; if (!store.go('WORKSTATION_SELECTION', { slot: null })) return; passOff(); resetSeat(); rig.fly(deptPose(k), { dur: 2.6, onDone: () => seatsReady(k) }); });
 $('#upgrade').addEventListener('click', () => { const k = store.ctx.dept; openDept(k === 'start' || k === 'business' ? 'premium' : KEYS[(KEYS.indexOf(k) + 1) % 4]); });
@@ -567,7 +574,10 @@ $('#go').addEventListener('click', () => {
   ui.pay.hidden = false; payGo.focus();
 });
 function closePay() { ui.pay.hidden = true; }
-$('#payBack').addEventListener('click', () => { closePay(); store.go('BOARDING_PASS'); });
+$('#payBack').addEventListener('click', () => { closePay(); store.go('BOARDING_PASS'); $('#go').focus({ preventScroll: true }); }); // il focus torna da dove si era partiti
+// finestra modale: il tasto Tab resta dentro la finestra finché è aperta
+ui.pay.addEventListener('keydown', (e) => { if (e.key !== 'Tab') return; const f = [...ui.pay.querySelectorAll('button:not([hidden]):not([disabled])')]; if (!f.length) return; const a = f[0], z = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } });
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (!ui.pay.hidden) $('#payBack').click(); else if (store.state === 'WORKSTATION_SELECTION') backToLobby(); }
   if (store.state === 'INTRO' && ['ArrowDown', ' ', 'Enter', 'PageDown'].includes(e.key) && document.activeElement === document.body) enter();
@@ -745,17 +755,18 @@ function resize() {
 }
 addEventListener('resize', () => { dprTarget = dprFor(); dpr = Math.min(dpr, dprTarget); renderer.setPixelRatio(dpr); resize(); });
 
-const tmpC = new THREE.Color();
+const tmpC = new THREE.Color(), lastCam = new THREE.Vector3();
+const LAB_STATES = new Set(['FEATURE_SELECTION', 'DEPARTMENT_SELECTION', 'DEPARTMENT_INTERIOR', 'WORKSTATION_SELECTION', 'BOARDING_PASS']);
 let firstFrame = false, fastCount = 0;
 let last = performance.now() / 1000, frames = 0, fpsT = last, slowCount = 0;
 function frame() {
-  const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now;
+  const now = performance.now() / 1000, rdt = Math.min(0.5, now - last), dt = Math.min(0.05, rdt); last = now;
   rig.update(now);
   // schede dei reparti: salgono o scendono nel pavimento, quella puntata si illumina
   for (const k of KEYS) {
     const c = cards[k], hot = glow.card === k;
-    const target = cardsShown ? 1 : 0; c.vis = (c.vis ?? 1) + (target - (c.vis ?? 1)) * Math.min(1, dt * 3);
-    c.tag.visible = c.vis > 0.02; c.tag.position.y = c.base.y - (1 - c.vis) * 2.2 + Math.sin(now * 0.9 + KEYS.indexOf(k)) * 0.025;
+    const target = cardsShown ? 1 : 0; c.vis = (c.vis ?? 1) + (target - (c.vis ?? 1)) * Math.min(1, rdt * 3); if (Math.abs(target - c.vis) < 0.01) c.vis = target; // tempo reale: anche a pochi fotogrammi al secondo le schede spariscono del tutto
+    c.tag.visible = c.vis > 0.02; c.tag.position.y = c.base.y - (1 - c.vis) * 3.2 + Math.sin(now * 0.9 + KEYS.indexOf(k)) * 0.025;
     c.tag.userData.face.material.opacity = c.vis * (glow.card && !hot ? 0.45 : 1);
     c.tag.userData.edge.material.opacity = 0.35 + (hot ? 0.5 : 0);
     c.tag.scale.setScalar(1 + (hot ? 0.05 : 0));
@@ -769,7 +780,7 @@ function frame() {
   }
   // postazioni libere: alone che respira; quella puntata più evidente
   if (store.state === 'WORKSTATION_SELECTION') {
-    for (const s of lab.seats[store.ctx.dept]) s.halo.material.opacity = s.slot.status === 'free' && !bookingOff ? (seatFocus === s ? 0.42 : 0.1 + 0.06 * Math.sin(now * 2.4)) : 0;
+    for (const s of lab.seats[store.ctx.dept]) s.halo.material.opacity = s.slot.status === 'free' && !bookingOff ? (seatFocus === s ? 0.8 : 0.2 + 0.1 * Math.sin(now * 2.4)) : 0;
   } else for (const k of KEYS) for (const s of lab.seats[k]) if (s.halo.material.opacity) s.halo.material.opacity = 0;
   for (const w of lab.walkers) { const a = now * 0.18 + w.userData.ph; w.position.set(Math.cos(a) * 2.6, 0.31, Math.sin(a) * 2.6 - 1.8); w.rotation.y = -a; }
   space.earth.rotation.y += dt * 0.004; space.earth.userData.city.rotation.y = space.earth.rotation.y;
@@ -779,6 +790,10 @@ function frame() {
   }
   people.tick(dt, lab.lab.visible);
   rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); if (space.stars.userData.twinkle) space.stars.userData.twinkle.value = reduce ? 0 : now; dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0); // il cielo è infinitamente lontano; la polvere segue la camera
+  // nei voli dentro il laboratorio l'obiettivo "sente" la velocità: lieve separazione dei colori ai bordi e vignettatura più chiusa
+  if (LAB_STATES.has(store.state)) { const sp = rdt > 0 ? cam.position.distanceTo(lastCam) / rdt : 0, tgt = reduce || !rig.busy ? 0 : Math.min(mobile ? 0.006 : 0.011, sp * 0.0009);
+    lens.uniforms.ca.value += (tgt - lens.uniforms.ca.value) * Math.min(1, rdt * 4); lens.uniforms.vig.value = 0.32 + lens.uniforms.ca.value * 9; }
+  lastCam.copy(cam.position);
   if (ui.tag._w) placeTag();
   composer.render(dt);
   // qualità adattiva: se il dispositivo fatica, si riduce la risoluzione

@@ -43,7 +43,7 @@
     }
   },
   "_featuresNote": "BOZZA DA CONFERMARE: quali funzionalità appartengono a quale pacchetto. Il selettore consiglia il pacchetto più basso che le include tutte. Correggere 'pkg' qui (start, business, premium, custom).",
-  "featuresDraft": true,
+  "featuresDraft": false,
   "sectors": [
     "Ristorante / bar",
     "Negozio",

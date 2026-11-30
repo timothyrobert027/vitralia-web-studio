@@ -121,7 +121,7 @@ export function makeMaterials(mobile) {
     facade: new THREE.MeshPhysicalMaterial({ color: 0xcfe6ff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.13, envMapIntensity: 2.2, side: THREE.DoubleSide, depthWrite: false }),
     frame: new THREE.MeshStandardMaterial({ map: photoTex('alu', mobile), color: 0xe6ebf2, roughness: 0.32, metalness: 0.85, envMapIntensity: 1.2 }),
     white: new THREE.MeshStandardMaterial({ color: 0xd9dfe8, roughness: 0.3, metalness: 0.05, envMapIntensity: 1 }),
-    floor: new THREE.MeshStandardMaterial({ map: photoTex('floor', mobile, { rep: [6, 6] }), color: 0xb9bdc4, roughness: 0.24, metalness: 0, envMapIntensity: 1.1 }),
+    floor: new THREE.MeshStandardMaterial({ map: photoTex('floor', mobile, { rep: [6, 6] }), color: 0xb9bdc4, roughness: 0.34, metalness: 0, envMapIntensity: 1.0 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x1b2135, roughness: 0.45, metalness: 0.2 }),
     // arredi realistici: rovere, tessuto, moquette, pannelli (texture generate con Higgsfield, assets/tex)
     oak: new THREE.MeshStandardMaterial({ map: photoTex('oak', mobile, { rep: [1, 1] }), color: 0xffffff, roughness: 0.48, metalness: 0, envMapIntensity: 0.8 }),
@@ -310,6 +310,8 @@ function seatedPerson(cz) {
   }
   const m = new THREE.Mesh(mergeGeometries(parts), personMat); m.castShadow = true; return m;
 }
+let _halo = null;
+const HALO = () => _halo || (_halo = canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.55, 'rgba(255,255,255,.35)'); g.addColorStop(0.86, 'rgba(255,255,255,.55)'); g.addColorStop(0.9, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }));
 export function workstation(mats, { occupied, screen }) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(D_G.top, mats.oak); top.position.y = 0.745; top.castShadow = top.receiveShadow = true; g.add(top);
@@ -322,7 +324,7 @@ export function workstation(mats, { occupied, screen }) {
   const ind = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: occupied ? new THREE.Color(0xff5a5a).multiplyScalar(1.4) : new THREE.Color(PALETTE.teal).multiplyScalar(2), toneMapped: false }));
   ind.position.set(0, 0.756, 0.392); g.add(ind);
   // alone a terra per le libere
-  const halo = new THREE.Mesh(new THREE.CircleGeometry(1.1, 48), new THREE.MeshBasicMaterial({ color: PALETTE.teal, transparent: true, opacity: 0, depthWrite: false }));
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), new THREE.MeshBasicMaterial({ map: HALO(), color: new THREE.Color(PALETTE.teal).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); // alone morbido, non un disco piatto
   halo.rotation.x = -Math.PI / 2; halo.position.set(0, 0.02, 0.2); g.add(halo);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.6, 2.1), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, 0.8, 0.3); g.add(hit);
   return { g, scr, ind, halo, hit, person };
@@ -331,6 +333,7 @@ export function workstation(mats, { occupied, screen }) {
 export function seatBadge(mats, id, free) {
   const badge = glassTag(mats, 0.62, 0.5, (c, w, h) => {
     const col = free ? '#3fe0cc' : '#ff7a7a';
+    c.fillStyle = 'rgba(6,14,30,.7)'; c.beginPath(); c.roundRect(8, 8, w - 16, h - 16, 60); c.fill(); // fondo scuro: codice leggibile anche controluce
     c.strokeStyle = free ? 'rgba(63,224,204,.9)' : 'rgba(255,122,122,.5)'; c.lineWidth = 6; c.shadowColor = col; c.shadowBlur = free ? 22 : 8; c.beginPath(); c.roundRect(8, 8, w - 16, h - 16, 60); c.stroke(); c.shadowBlur = 0;
     c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 92px "JetBrains Mono", monospace'; c.fillText(id, w / 2, 140);
     c.fillStyle = col; c.font = '400 60px "Space Grotesk", sans-serif'; c.fillText(free ? t('free') : t('occupied'), w / 2, 230);
@@ -379,16 +382,24 @@ export function buildLab(scene, mats, data, mobile) {
   const topV = buildV({ glass: mats.heroGlass, depth: 3, tunnel: 0, edgeR: 0.06 }); topV.scale.setScalar(0.34); add(topV, 0, H_FACADE + h + 2.2, 0.0);
   // insegna: VITRALIA / WEB STUDIO e THE WEBSITE LAB sopra l'ingresso
   const sign = (w, hh, draw, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ map: canvasTex(1024, Math.round(1024 * hh / w), draw), transparent: true, toneMapped: false })); return add(m, 0, y, z); };
-  sign(9, 1.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '500 118px "Space Grotesk", sans-serif'; c.letterSpacing = '34px'; c.fillStyle = gradText(c, '', w / 2, 0, 760); c.fillText('VITRALIA', w / 2 + 17, 116); c.font = '500 34px "Space Grotesk", sans-serif'; c.letterSpacing = '22px'; c.fillStyle = '#dfe9f8'; c.fillText('WEB STUDIO', w / 2 + 11, 172); }, H_FACADE - 0.75, R_LAB + 0.05);
+  // fascia di metallo anodizzato in cima alla facciata: l'insegna si legge su un fondo pieno (prima galleggiava sopra l'interno visto attraverso il vetro)
+  const fasciaM = new THREE.MeshStandardMaterial({ color: 0x0f1626, roughness: 0.34, metalness: 0.7, envMapIntensity: 1.1 });
+  add(new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 0.06, R_LAB + 0.06, 1.7, 192, 1, true), fasciaM), 0, H_FACADE + 0.3 - 0.85, 0);
+  for (const y of [H_FACADE + 0.3 - 1.7, H_FACADE + 0.28]) { const ln = add(new THREE.Mesh(new THREE.TorusGeometry(R_LAB + 0.08, 0.018, 6, 240), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.teal).multiplyScalar(1.6), toneMapped: false })), 0, y, 0); ln.rotation.x = Math.PI / 2; }
+  // insegna curva, segue la facciata
+  { const W = 10.5, a = W / (R_LAB + 0.1), tex = canvasTex(2048, 330, (c, w, hh) => { c.textAlign = 'center'; c.shadowColor = 'rgba(63,200,255,.55)'; c.shadowBlur = 24; c.font = '500 190px "Space Grotesk", sans-serif'; c.letterSpacing = '60px'; c.fillStyle = gradText(c, '', w / 2, 0, 1400); c.fillText('VITRALIA', w / 2 + 30, 200); c.shadowBlur = 0; c.font = '500 54px "Space Grotesk", sans-serif'; c.letterSpacing = '40px'; c.fillStyle = '#dfe9f8'; c.fillText('WEB STUDIO', w / 2 + 20, 292); });
+    tex.anisotropy = 8; add(new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 0.1, R_LAB + 0.1, 1.55, 64, 1, true, -a / 2, a), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false })), 0, H_FACADE + 0.3 - 0.85, 0); }
   const panel = add(new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.7, 0.08, 3, 0.12), mats.dark), 0, 3.55, R_LAB + 0.08);
   sign(5, 0.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '500 64px "Space Grotesk", sans-serif'; c.letterSpacing = '16px'; c.fillStyle = '#eef4ff'; c.fillText('THE WEBSITE LAB', w / 2 + 8, 82); }, 3.55, R_LAB + 0.14);
+  // dall'interno il pannello non è più un rettangolo vuoto: porta il motto dello studio
+  { const m = sign(5, 0.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '400 40px "JetBrains Mono", monospace'; c.letterSpacing = '12px'; c.fillStyle = '#7ff0e0'; c.fillText('STAY AHEAD · BUILD BEYOND', w / 2 + 6, 74); }, 3.55, R_LAB + 0.02); m.rotation.y = Math.PI; }
   // ingresso
   for (const x of [-1.9, 1.9]) add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 0.18), mats.frame), x, 1.8, R_LAB);
   // pareti di vetro tra i reparti (l'atrio centrale e il corridoio d'ingresso restano aperti)
   const wall = (len, ang, rIn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 3.1), mats.facade); m.position.copy(polar(rIn + len / 2, ang, 1.85)); m.rotation.y = -rad(ang); lab.add(m); const e = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.05), mats.frame); e.position.copy(polar(rIn + len / 2, ang, 3.4)); e.rotation.y = -rad(ang); lab.add(e); };
   wall(R_LAB - 5.6, 0, 5.4); wall(R_LAB - 5.6, 180, 5.4); wall(R_LAB - 5.6, 270, 5.4);
   // atrio: anello di luce, banco circolare
-  const ringL = add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.06, 12, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.white).multiplyScalar(2.2), toneMapped: false })), 0, 4.6, 0); ringL.rotation.x = Math.PI / 2;
+  const ringL = add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.035, 12, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8f6ff).multiplyScalar(1.15), toneMapped: false })), 0, 4.6, 0); ringL.rotation.x = Math.PI / 2;
   const desk = add(new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.35, 16, 64, Math.PI * 1.4), mats.satin), 0, 0.85, -1.8); desk.rotation.x = Math.PI / 2; desk.rotation.z = Math.PI * 0.3;
   // luci: una per reparto con il suo colore, una bianca nell'atrio
   const lights = {};
@@ -475,10 +486,17 @@ export function buildCards(lab, mats, packages) {
   keys.forEach((k, i) => {
     const p = packages[k];
     const tag = glassTag(mats, 1.55, 2.0, (c, w, h) => {
-      c.strokeStyle = 'rgba(63,224,204,.85)'; c.lineWidth = 5; c.shadowColor = '#3fe0cc'; c.shadowBlur = 26; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 70); c.stroke(); c.shadowBlur = 18;
-      c.strokeStyle = '#7ff0e0'; c.lineWidth = 9; c.lineJoin = 'round'; ICON[k](c, w / 2, h * 0.3, 74); c.shadowBlur = 0;
-      c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 72px "Space Grotesk", sans-serif'; c.fillText(p.name, w / 2, h * 0.62);
-      c.fillStyle = 'rgba(235,242,255,.88)'; c.font = '500 40px "JetBrains Mono", monospace'; c.fillText(p.priceLabel, w / 2, h * 0.75);
+      // fondo scuro sfumato: il testo si legge sempre, qualunque cosa ci sia dietro il vetro
+      const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, 'rgba(10,26,46,.62)'); bg.addColorStop(1, 'rgba(6,14,30,.78)'); c.fillStyle = bg; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 70); c.fill();
+      c.strokeStyle = 'rgba(63,224,204,.85)'; c.lineWidth = 5; c.shadowColor = '#3fe0cc'; c.shadowBlur = 26; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 70); c.stroke();
+      // mirini agli angoli, come la carta d'imbarco
+      c.shadowBlur = 0; c.strokeStyle = 'rgba(127,240,224,.7)'; c.lineWidth = 4; const m = 46, L = 34;
+      for (const [x, y, sx, sy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) { c.beginPath(); c.moveTo(x, y + sy * L); c.lineTo(x, y); c.lineTo(x + sx * L, y); c.stroke(); }
+      c.textAlign = 'center'; c.fillStyle = 'rgba(127,240,224,.9)'; c.font = '500 30px "JetBrains Mono", monospace'; c.letterSpacing = '8px'; c.fillText(`0${i + 1}`, w / 2 + 4, h * 0.13); c.letterSpacing = '0px';
+      c.shadowColor = '#3fe0cc'; c.shadowBlur = 18; c.strokeStyle = '#7ff0e0'; c.lineWidth = 9; c.lineJoin = 'round'; ICON[k](c, w / 2, h * 0.32, 70); c.shadowBlur = 0;
+      c.fillStyle = '#ffffff'; c.font = '500 72px "Space Grotesk", sans-serif'; c.fillText(p.name, w / 2, h * 0.6);
+      const ln = c.createLinearGradient(w * 0.3, 0, w * 0.7, 0); ln.addColorStop(0, 'rgba(47,107,255,0)'); ln.addColorStop(0.5, 'rgba(63,224,204,.9)'); ln.addColorStop(1, 'rgba(47,107,255,0)'); c.fillStyle = ln; c.fillRect(w * 0.3, h * 0.655, w * 0.4, 3);
+      c.fillStyle = 'rgba(235,242,255,.92)'; c.font = '500 40px "JetBrains Mono", monospace'; c.fillText(p.priceLabel, w / 2, h * 0.75);
     });
     const x = (i - 1.5) * 1.95, z = 2.4 - Math.abs(i - 1.5) * 0.55;
     tag.position.set(x, 1.75, z); tag.rotation.y = -(i - 1.5) * 0.16; lab.add(tag);

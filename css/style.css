@@ -440,3 +440,59 @@ body{font-size:15px;font-feature-settings:"ss01","cv11";text-rendering:optimizeL
   .btn::before{display:none}
   #loading .ld-v path{animation:none;stroke-dashoffset:0}#loading b{animation:none;opacity:1}
 }
+
+/* =====================================================================
+   VITRALIA 2.1: rifinitura (UI UX Pro Max + riferimenti 21st.dev)
+   ===================================================================== */
+/* i pannelli interattivi restano fermi: un bersaglio che si muove è difficile da toccare */
+#cfg[data-mode="intro"] .cfg-main,#cfg[data-mode="room"] .cfg-main{animation:none}
+
+/* frase guida: le parole entrano una dopo l'altra (sfocatura -> nitido), il contenitore resta fermo */
+#say{filter:none;transform:none}
+#say .w{display:inline-block;opacity:0;transform:translateY(.45em);filter:blur(8px);
+  transition:opacity .6s var(--ease-out),transform .8s var(--ease-out),filter .7s var(--ease-out);transition-delay:calc(var(--i,0) * 70ms)}
+#say.on .w{opacity:1;transform:none;filter:none}
+
+/* carta d'imbarco: riflesso che segue il puntatore (da "Lunar Boarding Pass", 21st.dev) */
+#pass::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;border-radius:inherit;pointer-events:none;mix-blend-mode:screen;opacity:.9;
+  background:linear-gradient(115deg,transparent calc(var(--mx,30%) - 22%),rgba(160,240,255,.09) calc(var(--mx,30%) - 4%),rgba(255,255,255,.13) var(--mx,30%),rgba(160,240,255,.06) calc(var(--mx,30%) + 6%),transparent calc(var(--mx,30%) + 22%));
+  transition:background-position .3s}
+/* perforazione: separa la carta dal tagliando con l'acconto */
+.perf{position:relative;height:0;margin:20px calc(-1 * clamp(20px,3.2vw,36px)) 0;border-top:1.5px dashed rgba(160,230,255,.32)}
+.perf::before,.perf::after{content:"";position:absolute;top:-13px;width:26px;height:26px;border-radius:50%;background:rgba(4,7,15,.82);box-shadow:inset 0 0 0 1px rgba(160,230,255,.3)}
+.perf::before{left:-13px}.perf::after{right:-13px}
+#pass .dep-hero{margin-top:20px}
+/* i dati si "stampano" sulla carta uno dopo l'altro */
+#pass.on .fields dd{animation:print .55s steps(14,end) both}
+#pass.on .fields>div:nth-child(1) dd{animation-delay:.45s}#pass.on .fields>div:nth-child(2) dd{animation-delay:.55s}
+#pass.on .fields>div:nth-child(3) dd{animation-delay:.65s}#pass.on .fields>div:nth-child(4) dd{animation-delay:.75s}
+#pass.on .fields>div:nth-child(5) dd{animation-delay:.85s}#pass.on .fields>div:nth-child(6) dd{animation-delay:.95s}
+@keyframes print{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+/* rotta OFF -> TOP: l'aereo vola lungo la linea quando la carta compare */
+#pass.on .route i .plane{animation:fly 1.6s var(--ease-out) .5s both}
+@keyframes fly{from{transform:translateX(calc(-1 * min(38vw,420px))) rotate(45deg);opacity:0}30%{opacity:1}to{transform:rotate(45deg)}}
+
+/* pulsante principale: riflesso continuo e discreto (da "Shimmer Button", 21st.dev), più forte al passaggio */
+.btn{background-image:linear-gradient(110deg,rgba(255,255,255,0) 40%,rgba(255,255,255,.28) 50%,rgba(255,255,255,0) 60%),linear-gradient(90deg,#3fe0cc,#5fd0ff);background-size:250% 100%,100% 100%;animation:shimmer 3.6s linear infinite}
+@keyframes shimmer{from{background-position:150% 0,0 0}to{background-position:-100% 0,0 0}}
+.btn[disabled]{cursor:not-allowed;filter:saturate(.4) brightness(.8);animation:none}
+#go{animation:shimmer 3.6s linear infinite,invite 2.8s ease-in-out 1.5s infinite}
+
+@media (prefers-reduced-motion:reduce){
+  #say .w{transition:opacity .3s;transform:none;filter:none}
+  #pass.on .fields dd,#pass.on .route i .plane,.btn,#go{animation:none!important}
+}
+/* configuratore: "Scegli tu il reparto" sempre in alto a destra, aree toccabili da 44px, segnaposto leggibile */
+.cfg-top .cfg-skip{margin-left:auto;min-height:44px;padding:8px 12px;font-size:12.5px;color:#cfe6f5;text-decoration:underline;text-decoration-color:rgba(127,240,224,.4);text-underline-offset:4px}
+.cfg-top .cfg-skip:hover{color:#fff;text-decoration-color:var(--accent)}
+.chip{min-height:44px}
+.chip.on{background:rgba(63,224,204,.2);border-color:var(--accent);color:#fff;box-shadow:0 0 18px rgba(63,224,204,.25)}
+.fld input::placeholder,.fld textarea::placeholder{color:rgba(207,220,240,.55)}
+.dot{position:relative}.dot::after{content:"";position:absolute;left:-6px;right:-6px;top:-19px;bottom:-19px}
+/* finale: VITRALIA in tinta piena (il gradiente ritagliato sul testo si rompeva con le lettere animate una per una) */
+#final .orbit-brand{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#a9d6ff!important;-webkit-text-fill-color:#a9d6ff!important;text-shadow:0 0 22px rgba(63,160,255,.45)}
+#final .orbit-brand .ch:nth-child(n+5){color:#8fe6f0;-webkit-text-fill-color:#8fe6f0}
+#final .orbit-claim{color:#cfdcf0}
+/* carta d'imbarco: velo scuro sopra il vetro, il testo non compete più con quello che c'è dietro */
+#pass{background-color:rgba(5,11,24,.58)}
+@media (max-width:620px){#pass{background-color:rgba(5,11,24,.4)}}

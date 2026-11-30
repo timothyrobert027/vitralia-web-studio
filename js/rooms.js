@@ -52,7 +52,8 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
   const stations = {}, tiles = {}, flights = [];
   const glowMat = (o) => new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.teal).multiplyScalar(2.2), transparent: true, opacity: o, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
   // vetro delle postazioni: meno speculare, così le luci del laboratorio non coprono i titoli
-  const slabMat = mats.cardGlass.clone(); slabMat.clearcoat = 0; slabMat.specularIntensity = 0.12; slabMat.envMapIntensity = 0.6;
+  const slabMat = mats.cardGlass.clone(); slabMat.roughness = Math.max(slabMat.roughness, 0.5); slabMat.clearcoat = 0; // vetro satinato: le stelle dietro non disturbano la lettura
+  slabMat.specularIntensity = 0.12; slabMat.envMapIntensity = 0.6;
   for (const k of ROOM_ORDER) {
     const mid = midOf(k), g = new THREE.Group(), pos = polar(6.9, mid, 0.31);
     g.position.copy(pos); g.rotation.y = Math.atan2(-pos.x, -pos.z); lab.add(g);
