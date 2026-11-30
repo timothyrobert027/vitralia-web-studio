@@ -399,7 +399,7 @@ export function buildLab(scene, mats, data, mobile) {
   const wall = (len, ang, rIn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 3.1), mats.facade); m.position.copy(polar(rIn + len / 2, ang, 1.85)); m.rotation.y = -rad(ang); lab.add(m); const e = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.05), mats.frame); e.position.copy(polar(rIn + len / 2, ang, 3.4)); e.rotation.y = -rad(ang); lab.add(e); };
   wall(R_LAB - 5.6, 0, 5.4); wall(R_LAB - 5.6, 180, 5.4); wall(R_LAB - 5.6, 270, 5.4);
   // atrio: anello di luce, banco circolare
-  const ringL = add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.035, 12, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8f6ff).multiplyScalar(1.15), toneMapped: false })), 0, 4.6, 0); ringL.rotation.x = Math.PI / 2;
+  const ringL = add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.018, 8, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.teal).multiplyScalar(1.3), toneMapped: false })), 0, 4.6, 0); ringL.rotation.x = Math.PI / 2;
   const desk = add(new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.35, 16, 64, Math.PI * 1.4), mats.satin), 0, 0.85, -1.8); desk.rotation.x = Math.PI / 2; desk.rotation.z = Math.PI * 0.3;
   // luci: una per reparto con il suo colore, una bianca nell'atrio
   const lights = {};

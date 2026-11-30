@@ -455,7 +455,7 @@ let ty = 0; addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; }
 addEventListener('touchmove', (e) => { const dy = ty - e.touches[0].clientY; if (store.state === 'INTRO') { if (reduce) { if (dy > 30) enter(); } else { portal.target = clamp01(portal.target + dy * 0.0036); ty = e.touches[0].clientY; } } else if (dy > 30 && store.state === 'LAB_EXTERIOR') enterLab(e.timeStamp); }, { passive: true });
 
 // 4 - i quattro reparti
-const LOBBY = () => P(L(0, 2.25, 8.4), L(0, 1.7, 2.0), 50);
+const LOBBY = () => (innerWidth / innerHeight < 1 ? P(L(0, 2.9, 8.4 + 5.2 * Math.min(1, (1 - innerWidth / innerHeight) / 0.55)), L(0, 1.6, 2.0), 50) : P(L(0, 2.25, 8.4), L(0, 1.7, 2.0), 50)); // in verticale si arretra: le quattro schede entrano tutte nello schermo
 function toLobby() {
   store.go('FEATURE_SELECTION');
   rig.fly(LOBBY(), { dur: 5.2, via: [L(0, 9, 36), L(0, 3.2, R_LAB + 3.5), L(0, 2.4, R_LAB - 2.5)], lookVia: [L(0, 2.8, R_LAB), L(0, 2, 6)], onDone: () => conf.open(true) });
@@ -507,7 +507,7 @@ function backToLobby() {
 }
 
 // 5 - dentro il reparto, le postazioni
-const deptPose = (k) => { const d = DEPTS[k], mid = (d.phi[0] + d.phi[1]) / 2; return P(polar(2.2, mid, 4.3).add(LAB), polar(12.6, mid, 0.5).add(LAB), 54); };
+const deptPose = (k) => { const d = DEPTS[k], mid = (d.phi[0] + d.phi[1]) / 2, pt = innerWidth / innerHeight < 1; return P(polar(pt ? -1.6 : 2.2, mid, pt ? 5.4 : 4.3).add(LAB), polar(12.6, mid, pt ? 0.2 : 0.5).add(LAB), 54); }; // in verticale la camera arretra: si vedono tutte le postazioni
 function openDept(k, path) {
   const from = store.state;
   if (!store.go('DEPARTMENT_INTERIOR', { dept: k, slot: null })) return;
@@ -819,6 +819,7 @@ function frame() {
     portal.pull += (portal.target - portal.pull) * Math.min(1, rdt * 4);
     if (!rig.busy && rig.at) { const shake = reduce ? 0 : portal.pull * portal.pull * 0.05; cam.position.set(rig.at.p.x + Math.sin(now * 37) * shake, rig.at.p.y + Math.cos(now * 29) * shake, rig.at.p.z - 13 * portal.pull); }
     lens.uniforms.ca.value = portal.pull * (mobile ? 0.008 : 0.014); lens.uniforms.warp.value = reduce ? 0 : portal.pull * portal.pull * 0.35;
+    sound.portal(portal.pull);
     if (portal.pull > 0.9 && store.state === 'INTRO') enter();
   }
   portalU.t.value = now; portalU.pull.value = Math.max(portal.pull, store.state === 'PORTAL' ? 1 : 0);

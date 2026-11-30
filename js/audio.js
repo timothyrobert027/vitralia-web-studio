@@ -98,7 +98,16 @@ export class Sound {
       o.connect(g); g.connect(this.fx); g.connect(this.verb); o.start(t + dt); o.stop(t + dt + 2.3);
     });
   }
-  tunnel() { if (!this.play('whoosh', { gain: 0.9, rate: 0.85 })) this.noise(5, 300, 4000, 0.18); }
+  // il portale: un ronzio grave che sale con l'avvicinamento (0 -> 1), poi si spegne nel passaggio
+  portal(level) {
+    if (!this.on || !this.ctx) return; const c = this.ctx, t = c.currentTime;
+    if (!this.hum) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 6; const g = c.createGain(); g.gain.value = 0; f.connect(g); g.connect(this.fx); g.connect(this.verb);
+      const os = [55, 82.5, 110.4].map((hz, i) => { const o = c.createOscillator(); o.type = i ? 'sine' : 'sawtooth'; o.frequency.value = hz; o.connect(f); o.start(); return o; }); this.hum = { f, g, os }; }
+    const h = this.hum, k = Math.max(0, Math.min(1, level));
+    h.g.gain.setTargetAtTime(k * 0.16, t, 0.08); h.f.frequency.setTargetAtTime(180 + k * k * 2600, t, 0.08);
+    h.os.forEach((o, i) => o.frequency.setTargetAtTime([55, 82.5, 110.4][i] * (1 + k * 0.6), t, 0.1));
+  }
+  tunnel() { this.portal(0); if (!this.play('whoosh', { gain: 1, rate: 1.05 })) this.noise(4, 300, 5000, 0.2); this.noise(1.6, 40, 140, 0.35, 'lowpass'); } // risucchio: soffio rapido e un colpo grave
   whoosh() { if (!this.play('whoosh', { gain: 0.45, rate: 1.25 })) this.noise(1.2, 400, 2500, 0.12); }
   // il razzo: ruggito registrato + un rombo grave che sostiene tutta la salita; la musica si abbassa e poi torna
   engine() {
