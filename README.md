@@ -12,6 +12,7 @@ Un solo mondo three.js (r160, moduli ES, nessuna build): la V del logo nello spa
 | `js/world.js` | Spazio, Terra, Luna, laboratorio circolare, postazioni, schede, razzo |
 | `js/camera.js` | Camera unica su curve Catmull-Rom |
 | `js/audio.js` | Audio spento di default (pulsante Audio): musica lounge nel laboratorio, razzo e whoosh registrati in `assets/audio` (generati con Higgsfield: ElevenLabs Music e Mirelo SFX), chime sintetizzati; se un file manca resta il suono sintetizzato |
+| `js/people.js` | Persone 3D animate alle postazioni occupate (`assets/people`, generate con Higgsfield: rig e animazione seduta), caricate all arrivo al laboratorio; senza modelli restano figure semplici |
 | `data/config.json` | Prezzi, acconto, postazioni e date. **Le postazioni attuali sono dimostrative** |
 | `netlify/functions/*` | Backend: disponibilità, riserva, Stripe Checkout, webhook, verifica ordine |
 

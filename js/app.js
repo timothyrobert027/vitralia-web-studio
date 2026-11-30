@@ -257,7 +257,7 @@ function dock(items) {
   ui.dock.classList.add('on');
 }
 const sound = new Sound();
-window.vitralia.sound = sound; window.vitralia.lab = lab; window.vitralia.openDept = (k) => openDept(k);
+window.vitralia.sound = sound; window.vitralia.lab = lab; window.vitralia.people = people; window.vitralia.openDept = (k) => openDept(k);
 store.on((next) => sound.scene(next)); // musica lounge nel laboratorio, ambiente nel viaggio
 $('#sound').addEventListener('click', (e) => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? t('audioOn') : t('audio'); });
 

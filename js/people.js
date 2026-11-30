@@ -21,23 +21,34 @@ export function seatPeople(seats) {
     if (!models.length) return;
     // per ogni modello: dove sono le anche durante l'animazione, per sedersi esattamente sulla sedia
     const protos = models.map((g) => {
-      const root = g.scene, clip = g.animations[0], mx = new THREE.AnimationMixer(root);
-      mx.clipAction(clip).play(); mx.update(clip.duration * 0.25); root.updateMatrixWorld(true);
-      let hips = null; root.traverse((o) => { if (!hips && o.isBone && /hip|pelvis/i.test(o.name)) hips = o; });
-      const hp = hips ? hips.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 0.55, 0);
+      const root = g.scene, clip = g.animations[0], mx = new THREE.AnimationMixer(root), act = mx.clipAction(clip);
+      act.play();
+      let hips = null, head = null; root.traverse((o) => { if (o.isBone && /^hips$/i.test(o.name)) hips = o; if (o.isBone && /^head$/i.test(o.name)) head = o; });
+      const at = (t) => { act.time = t; mx.update(0); root.updateMatrixWorld(true); return { h: hips.getWorldPosition(new THREE.Vector3()), d: head.getWorldPosition(new THREE.Vector3()) }; };
+      // l'animazione "seduto" ha momenti in cui il personaggio si piega in avanti e sparisce dietro al monitor:
+      // si tiene il tratto più lungo in cui sta dritto e lo si riproduce avanti e indietro (senza scatti)
+      const N = 90, lean = [], dur = clip.duration;
+      for (let i = 0; i < N; i++) { const q = at((i / (N - 1)) * dur); lean.push(q.d.z - q.h.z); }
+      const lim = Math.min(...lean) + 0.08; let best = [0, 0], cur = -1;
+      for (let i = 0; i <= N; i++) { if (i < N && lean[i] <= lim) { if (cur < 0) cur = i; } else if (cur >= 0) { if (i - 1 - cur > best[1] - best[0]) best = [cur, i - 1]; cur = -1; } }
+      const t0 = (best[0] / (N - 1)) * dur, t1 = (best[1] / (N - 1)) * dur;
+      const use = t1 - t0 > 1.5 ? THREE.AnimationUtils.subclip(clip, 'dritto', Math.round(t0 * 30), Math.round(t1 * 30), 30) : clip;
+      const hp = at(t0 + (t1 - t0) / 2).h;
       mx.stopAllAction(); mx.uncacheRoot(root);
       root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) o.material.envMapIntensity = 0.9; } });
-      return { root, clip, hp };
+      return { root, clip: use, hp, win: [t0, t1] };
     });
+    api.protos = protos;
     occupied.forEach((s, i) => {
       const P = protos[i % protos.length], m = clone(P.root);
       m.rotation.y = Math.PI; // i modelli guardano verso +z, la persona guarda il monitor (-z)
       m.position.set(SEAT.x + P.hp.x, SEAT.y - P.hp.y, SEAT.z + P.hp.z);
       const mx = new THREE.AnimationMixer(m), a = mx.clipAction(P.clip);
-      a.play(); a.time = (i * 1.37) % P.clip.duration; a.timeScale = 0.85 + (i % 3) * 0.1; // ognuno respira e si muove con il suo ritmo
+      a.setLoop(THREE.LoopPingPong, Infinity); a.play(); a.time = (i * 1.37) % P.clip.duration; a.timeScale = 0.85 + (i % 3) * 0.1; // ognuno respira e si muove con il suo ritmo
       mixers.push(mx); s.g.add(m); s.person.visible = false; s.model = m;
     });
   });
   };
-  return { load, tick(dt, active) { if (!active) return; for (const m of mixers) m.update(dt); } };
+  const api = { load, protos: null, tick(dt, active) { if (!active) return; for (const m of mixers) m.update(dt); } };
+  return api;
 }
