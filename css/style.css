@@ -511,3 +511,13 @@ body{font-size:15px;font-feature-settings:"ss01","cv11";text-rendering:optimizeL
 /* l'invito a scorrere sta in alto: in basso c'è la scritta VITRALIA e il pulsante */
 #hint{top:calc(78px + env(safe-area-inset-top,0px));bottom:auto}
 @media (max-width:560px){#hint{top:calc(74px + env(safe-area-inset-top,0px));bottom:auto}}
+/* telefono: carta d'imbarco sotto la barra in alto, barra dei pulsanti piena (niente testo in filigrana), intestazione su una riga */
+@media (max-width:620px){
+  #pass{top:calc(50% + 28px);max-height:calc(100% - 128px)}
+  #pass .acts{background:rgba(7,14,30,.985);border-top:1px solid rgba(160,230,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  #pass .acts .pill{background:rgba(255,255,255,.07)}
+  .barcode{display:none}
+  .pass-brand>span{font-size:16px}.pass-brand svg{width:20px;height:23px}
+  .pass-kind{font-size:10px;letter-spacing:.12em}
+}
+@media (max-width:620px){#pass .acts{margin-bottom:0}#pass .trust{margin:14px 0 4px}}

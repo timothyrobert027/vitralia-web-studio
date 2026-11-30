@@ -243,14 +243,14 @@ const motes = (() => {
   const n = mobile ? 420 : 1000, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) a.set([Math.random() * Math.PI * 2, 4.5 + Math.pow(Math.random(), 0.7) * 16, Math.random()], i * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('seed', new THREE.BufferAttribute(a, 3));
-  const m = new THREE.ShaderMaterial({ uniforms: { ...portalU, px: { value: Math.min(2, devicePixelRatio || 1) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-    vertexShader: `attribute vec3 seed;uniform float t;uniform float pull;uniform vec2 ctr;uniform float px;varying float vA;varying float vC;
+  const m = new THREE.ShaderMaterial({ uniforms: { ...portalU, px: { value: Math.min(2, devicePixelRatio || 1) }, sz: { value: mobile ? 0.55 : 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: `attribute vec3 seed;uniform float t;uniform float pull;uniform vec2 ctr;uniform float px;uniform float sz;varying float vA;varying float vC;
       void main(){float life=fract(seed.z+t*(.05+pull*.32)*(.6+seed.y*.03));
         float r=seed.y*pow(1.-life,1.6);float an=seed.x+life*(5.+pull*7.)+t*.08;
         vec3 p=vec3(ctr.x+cos(an)*r*1.15,ctr.y+sin(an)*r*.9,-life*life*9.-.5);
         vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
         vA=smoothstep(0.,.12,life)*(1.-smoothstep(.82,1.,life));vC=seed.x/6.2832;
-        gl_PointSize=px*(1.4+3.2*(1.-life))*(14./max(-mv.z,1.));}`,
+        gl_PointSize=min(px*(1.2+2.6*(1.-life))*(14./max(-mv.z,1.))*sz,7.*px);}`,
     fragmentShader: `uniform vec3 c1;uniform vec3 c2;uniform float k;varying float vA;varying float vC;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;
       gl_FragColor=vec4(mix(c1,c2,vC)*1.4+.25,vA*(1.-d*2.)*k);}` });
   const p = new THREE.Points(g, m); p.frustumCulled = false; scene.add(p); return p;
