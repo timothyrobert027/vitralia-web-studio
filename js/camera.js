@@ -21,16 +21,16 @@ export class CameraRig {
     this.move = { curve, lookCurve, from: { t: this.look.clone(), fov: this.cam.fov }, to, dur, t0: performance.now() / 1000, ease, onDone };
   }
   // percorso lungo una curva data (il viaggio iniziale), con lo sguardo che guarda avanti lungo la curva
-  path(curve, { dur, lookAhead = 0.035, endPose, blendFrom = 0.82, speed = (x) => x, onDone, onProgress } = {}) {
+  path(curve, { dur, lookAhead = 0.035, endPose, blendFrom = 0.82, speed = (x) => x, from = 0, onDone, onProgress } = {}) {
     if (this.reduce) dur *= 0.6;
-    this.move = { pathCurve: curve, dur, lookAhead, endPose, blendFrom, speed, t0: performance.now() / 1000, onDone, onProgress, from: { fov: this.cam.fov } };
+    this.move = { pathCurve: curve, dur, lookAhead, endPose, blendFrom, speed, from0: from, t0: performance.now() / 1000, onDone, onProgress, from: { fov: this.cam.fov } };
   }
   update(now) {
     const m = this.move;
     if (m) {
-      let k = Math.min(1, (now - m.t0) / m.dur);
+      let k = Math.min(1, Math.max(0, (now - m.t0) / m.dur)); // mai negativo: un movimento può partire nello stesso fotogramma
       if (m.pathCurve) {
-        const u = m.speed(k), p = m.pathCurve.getPointAt(u), ahead = m.pathCurve.getPointAt(Math.min(1, u + m.lookAhead));
+        const u = (m.from0 || 0) + (1 - (m.from0 || 0)) * m.speed(k), p = m.pathCurve.getPointAt(u), ahead = m.pathCurve.getPointAt(Math.min(1, u + m.lookAhead));
         if (u + m.lookAhead > 1) ahead.add(m.pathCurve.getTangentAt(1).multiplyScalar((u + m.lookAhead - 1) * m.pathCurve.getLength()));
         this.cam.position.copy(p);
         const b = m.endPose ? easeSoft(Math.max(0, (u - m.blendFrom) / (1 - m.blendFrom))) : 0;

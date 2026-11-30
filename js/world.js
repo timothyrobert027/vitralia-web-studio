@@ -383,12 +383,12 @@ export function buildLab(scene, mats, data, mobile) {
   // insegna: VITRALIA / WEB STUDIO e THE WEBSITE LAB sopra l'ingresso
   const sign = (w, hh, draw, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ map: canvasTex(1024, Math.round(1024 * hh / w), draw), transparent: true, toneMapped: false })); return add(m, 0, y, z); };
   // fascia di metallo anodizzato in cima alla facciata: l'insegna si legge su un fondo pieno (prima galleggiava sopra l'interno visto attraverso il vetro)
-  const fasciaM = new THREE.MeshStandardMaterial({ color: 0x0f1626, roughness: 0.34, metalness: 0.7, envMapIntensity: 1.1 });
-  add(new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 0.06, R_LAB + 0.06, 1.7, 192, 1, true), fasciaM), 0, H_FACADE + 0.3 - 0.85, 0);
-  for (const y of [H_FACADE + 0.3 - 1.7, H_FACADE + 0.28]) { const ln = add(new THREE.Mesh(new THREE.TorusGeometry(R_LAB + 0.08, 0.018, 6, 240), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.teal).multiplyScalar(1.6), toneMapped: false })), 0, y, 0); ln.rotation.x = Math.PI / 2; }
+  const fasciaM = new THREE.MeshStandardMaterial({ color: 0x2a3a5c, roughness: 0.26, metalness: 0.85, envMapIntensity: 1.5 });
+  add(new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 0.06, R_LAB + 0.06, 1.45, 192, 1, true), fasciaM), 0, H_FACADE + 0.3 - 0.725, 0);
+  for (const y of [H_FACADE + 0.3 - 1.45, H_FACADE + 0.28]) { const ln = add(new THREE.Mesh(new THREE.TorusGeometry(R_LAB + 0.08, 0.018, 6, 240), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.teal).multiplyScalar(1.6), toneMapped: false })), 0, y, 0); ln.rotation.x = Math.PI / 2; }
   // insegna curva, segue la facciata
-  { const W = 10.5, a = W / (R_LAB + 0.1), tex = canvasTex(2048, 330, (c, w, hh) => { c.textAlign = 'center'; c.shadowColor = 'rgba(63,200,255,.55)'; c.shadowBlur = 24; c.font = '500 190px "Space Grotesk", sans-serif'; c.letterSpacing = '60px'; c.fillStyle = gradText(c, '', w / 2, 0, 1400); c.fillText('VITRALIA', w / 2 + 30, 200); c.shadowBlur = 0; c.font = '500 54px "Space Grotesk", sans-serif'; c.letterSpacing = '40px'; c.fillStyle = '#dfe9f8'; c.fillText('WEB STUDIO', w / 2 + 20, 292); });
-    tex.anisotropy = 8; add(new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 0.1, R_LAB + 0.1, 1.55, 64, 1, true, -a / 2, a), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false })), 0, H_FACADE + 0.3 - 0.85, 0); }
+  { const W = 8.4, a = W / (R_LAB + 0.1), tex = canvasTex(2048, 330, (c, w, hh) => { c.textAlign = 'center'; c.shadowColor = 'rgba(63,200,255,.55)'; c.shadowBlur = 24; c.font = '500 190px "Space Grotesk", sans-serif'; c.letterSpacing = '60px'; c.fillStyle = gradText(c, '', w / 2, 0, 1400); c.fillText('VITRALIA', w / 2 + 30, 200); c.shadowBlur = 0; c.font = '500 54px "Space Grotesk", sans-serif'; c.letterSpacing = '40px'; c.fillStyle = '#dfe9f8'; c.fillText('WEB STUDIO', w / 2 + 20, 292); });
+    tex.anisotropy = 8; add(new THREE.Mesh(new THREE.CylinderGeometry(R_LAB + 0.1, R_LAB + 0.1, 1.35, 64, 1, true, -a / 2, a), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false })), 0, H_FACADE + 0.3 - 0.725, 0); }
   const panel = add(new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.7, 0.08, 3, 0.12), mats.dark), 0, 3.55, R_LAB + 0.08);
   sign(5, 0.6, (c, w, hh) => { c.textAlign = 'center'; c.font = '500 64px "Space Grotesk", sans-serif'; c.letterSpacing = '16px'; c.fillStyle = '#eef4ff'; c.fillText('THE WEBSITE LAB', w / 2 + 8, 82); }, 3.55, R_LAB + 0.14);
   // dall'interno il pannello non è più un rettangolo vuoto: porta il motto dello studio
@@ -541,7 +541,11 @@ export function buildRocket(lab, mats, mobile) {
   const prof = [[0, 0], [0.62, 0], [0.7, 0.4], [0.7, 6.2], [0.6, 7.2], [0.4, 8.1], [0.16, 8.8], [0, 9.0]].map(([r, y]) => new THREE.Vector2(r, y));
   const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 96), new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.25, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 })); body.position.y = 1.2; body.castShadow = true; rocket.add(body);
   const win = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.06, 10, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.azure).multiplyScalar(1.8), toneMapped: false })); win.rotation.x = Math.PI / 2; win.position.y = 7.6; rocket.add(win);
-  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, f = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.9, 1.0), new THREE.MeshStandardMaterial({ color: i % 2 ? PALETTE.blue : PALETTE.teal, roughness: 0.4 })); f.position.set(Math.cos(a) * 0.8, 2.2, Math.sin(a) * 0.8); f.rotation.y = -a; rocket.add(f); }
+  // alette a freccia, profilate e smussate (prima erano scatole piatte)
+  { const sh = new THREE.Shape(); sh.moveTo(0, 0.25); sh.lineTo(0, 3.1); sh.quadraticCurveTo(0.55, 2.1, 1.05, 0.55); sh.lineTo(1.12, -0.05); sh.quadraticCurveTo(0.6, 0.02, 0, 0.25);
+    const fg = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 3, curveSegments: 16 }); fg.translate(0, 0, -0.035);
+    const finMat = [new THREE.MeshPhysicalMaterial({ color: PALETTE.blue, roughness: 0.28, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.12 }), new THREE.MeshPhysicalMaterial({ color: PALETTE.teal, roughness: 0.28, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.12 })];
+    for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + Math.PI / 4, f = new THREE.Mesh(fg, finMat[i % 2]); f.position.set(Math.cos(a) * 0.62, 1.0, Math.sin(a) * 0.62); f.rotation.y = -a; f.castShadow = true; rocket.add(f); } }
   const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.55, 0.6, 32, 1, true), mats.frame); noz.position.y = 0.95; rocket.add(noz);
   // fiamma e luce del motore
   const flameMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 0 } },
