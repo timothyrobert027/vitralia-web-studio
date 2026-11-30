@@ -14,6 +14,7 @@ import { detectQuality } from './quality.js';
 import { t, tr, lang, locale, LANGS } from './i18n.js';
 import { CameraRig } from './camera.js';
 import { Sound } from './audio.js';
+import { seatPeople } from './people.js';
 import { configurator } from './configurator.js';
 import { buildRooms, ROOMS, ROOM_ORDER } from './rooms.js';
 
@@ -163,6 +164,8 @@ const mats = makeMaterials(mobile);
 const space = buildSpace(scene, mobile);
 const moon = buildMoon(scene, mats, mobile);
 const lab = buildLab(scene, mats, { slots }, mobile);
+const people = seatPeople(lab.seats); // persone 3D animate alle postazioni occupate
+store.on((st) => { if (st === 'LAB_EXTERIOR') people.load(); }); // si scaricano quando si arriva al laboratorio, non durante l'intro
 if (!mobile) Object.assign(mats.cardGlass, { color: new THREE.Color(0xd8fff8), attenuationColor: new THREE.Color(0x3aa7b4), attenuationDistance: 1.4, thickness: 0.5, roughness: 0.22, emissive: new THREE.Color(0x0c3a44), emissiveIntensity: 0.6 });
 else Object.assign(mats.cardGlass, { color: new THREE.Color(0x1a2c52), opacity: 0.7 });
 const cards = buildCards(lab.lab, mats, cfg.packages);
@@ -254,7 +257,7 @@ function dock(items) {
   ui.dock.classList.add('on');
 }
 const sound = new Sound();
-window.vitralia.sound = sound; window.vitralia.openDept = (k) => openDept(k);
+window.vitralia.sound = sound; window.vitralia.lab = lab; window.vitralia.openDept = (k) => openDept(k);
 store.on((next) => sound.scene(next)); // musica lounge nel laboratorio, ambiente nel viaggio
 $('#sound').addEventListener('click', (e) => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? t('audioOn') : t('audio'); });
 
@@ -741,6 +744,7 @@ function frame() {
     const v = rooms.stations[curRoom].g.localToWorld(new THREE.Vector3(0, 0.5, 0.5)).project(cam), el = $('#cfg'), hh = el.offsetHeight || 220;
     conf.anchor(((v.x + 1) / 2) * innerWidth, Math.min(((1 - v.y) / 2) * innerHeight + 6, innerHeight - hh - 12));
   }
+  people.tick(dt, lab.lab.visible);
   rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); // il cielo è infinitamente lontano dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0);
   if (ui.tag._w) placeTag();
   composer.render(dt);

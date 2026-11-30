@@ -160,7 +160,7 @@
       },
       {
         "id": "S03",
-        "status": "occupied"
+        "status": "free"
       },
       {
         "id": "S04",
@@ -174,7 +174,7 @@
       },
       {
         "id": "S06",
-        "status": "occupied"
+        "status": "free"
       },
       {
         "id": "S07",
@@ -190,7 +190,7 @@
     "business": [
       {
         "id": "B01",
-        "status": "occupied"
+        "status": "free"
       },
       {
         "id": "B02",
@@ -214,13 +214,13 @@
       },
       {
         "id": "B06",
-        "status": "occupied"
+        "status": "free"
       }
     ],
     "premium": [
       {
         "id": "P01",
-        "status": "occupied"
+        "status": "free"
       },
       {
         "id": "P02",

@@ -229,6 +229,45 @@ const D_G = (() => {
   const back = new RoundedBoxGeometry(0.47, 0.52, 0.07, 3, 0.03); back.rotateX(-0.12); back.translate(0, 0.86, cz + 0.27); fab.push(back);
   return { frame: mergeAny(frame), chairMetal: mergeAny(ch), chairFabric: mergeAny(fab), top: new RoundedBoxGeometry(1.5, 0.035, 0.78, 2, 0.012), mon: new RoundedBoxGeometry(0.68, 0.41, 0.022, 2, 0.008) };
 })();
+// ---------- persone sedute alle postazioni occupate ----------
+// Una persona = una sola geometria con i colori nei vertici (vestiti, pelle, capelli, scarpe): una chiamata di disegno.
+const SHIRT = [0xe9ecef, 0x8a94a6, 0x2f6f68, 0x8c3b4a, 0x4a6aa8, 0xc9b79c, 0xf2e6d0, 0x5a606b];
+const PANTS = [0x26282d, 0x1e2740, 0x3a3f47, 0x5a4a3a];
+const SKIN = [0xf1c7a5, 0xe0ac86, 0xc68a62, 0x9c6644, 0x6b4430];
+const HAIR = [0x1b1714, 0x3b2618, 0x6b4a2b, 0xb08a5a, 0x8d8d8d];
+let _seated = 0;
+const personMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, envMapIntensity: 1.3 });
+function seatedPerson(cz) {
+  const n = _seated++, pick = (arr, k) => arr[Math.floor(rnd(n * 7.3 + k) * arr.length)];
+  const shirt = pick(SHIRT, 1), pants = pick(PANTS, 2), skin = pick(SKIN, 3), hair = pick(HAIR, 4), long = rnd(n + 9.1) > 0.6;
+  const parts = [], col = new THREE.Color();
+  const put = (g, hex) => { g = g.index ? g.toNonIndexed() : g; col.setHex(hex); const c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) { c[i] = col.r; c[i + 1] = col.g; c[i + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); parts.push(g); };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z + cz);
+  const limb = (a, b, r, hex) => { const d = b.clone().sub(a), g = new THREE.CapsuleGeometry(r, Math.max(0.01, d.length() - r * 0.6), 4, 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); const m = a.clone().add(b).multiplyScalar(0.5); g.translate(m.x, m.y, m.z); put(g, hex); };
+  const lean = (rnd(n + 3.3) - 0.5) * 0.08, tw = (rnd(n + 5.5) - 0.5) * 0.3;
+  put(new RoundedBoxGeometry(0.34, 0.15, 0.3, 2, 0.06).translate(0, 0.6, cz + 0.04), pants);
+  for (const sx of [-0.1, 0.1]) {
+    limb(V(sx, 0.6, 0.02), V(sx * 1.05, 0.6, -0.36), 0.075, pants);   // coscia
+    limb(V(sx * 1.05, 0.6, -0.36), V(sx * 1.1, 0.12, -0.4), 0.06, pants); // gamba
+    put(new RoundedBoxGeometry(0.1, 0.07, 0.25, 2, 0.03).translate(sx * 1.1, 0.04, cz - 0.45), 0x16171a); // scarpa
+  }
+  const torso = new THREE.CapsuleGeometry(0.16, 0.3, 4, 14); torso.scale(1.18, 1, 0.78); torso.rotateX(-0.1 + lean); torso.translate(0, 0.93, cz + 0.06); put(torso, shirt);
+  put(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 12).translate(0, 1.21, cz + 0.05), skin);
+  const hy = 1.34, hz = cz + 0.02;
+  const head = new THREE.SphereGeometry(0.105, 20, 16); head.scale(0.9, 1.1, 1); head.rotateY(tw); head.translate(0, hy, hz); put(head, skin);
+  const hairG = new THREE.SphereGeometry(0.113, 20, 12, 0, Math.PI * 2, 0, Math.PI * (long ? 0.6 : 0.42)); hairG.scale(0.92, 1.1, 1.02); hairG.rotateX(0.75); hairG.translate(0, hy + 0.01, hz + 0.01); put(hairG, hair);
+  if (long) put(new RoundedBoxGeometry(0.2, 0.2, 0.06, 2, 0.03).translate(0, hy - 0.12, hz + 0.09), hair);
+  // naso e orecchie: bastano pochi dettagli perché la testa si legga come un volto
+  put(new THREE.SphereGeometry(0.022, 10, 8).scale(0.8, 1.2, 1).translate(Math.sin(tw) * -0.1, hy - 0.01, hz - Math.cos(tw) * 0.1), skin);
+  for (const sx of [-1, 1]) put(new THREE.SphereGeometry(0.024, 8, 6).scale(0.5, 1.1, 0.9).translate(sx * 0.094 * Math.cos(tw), hy, hz + sx * 0.094 * Math.sin(tw)), skin);
+  put(new THREE.TorusGeometry(0.065, 0.018, 6, 16).rotateX(Math.PI / 2).translate(0, 1.165, cz + 0.05), shirt); // colletto
+  for (const sx of [-1, 1]) {
+    const sh = V(sx * 0.21, 1.09, 0.06), el = V(sx * 0.25, 0.86, -0.12), hd = V(sx * 0.13, 0.79, -0.47);
+    limb(sh, el, 0.047, shirt); limb(el, hd, 0.038, rnd(n + sx) > 0.5 ? shirt : skin);
+    put(new THREE.SphereGeometry(0.045, 10, 8).scale(1, 0.6, 1.3).translate(hd.x, hd.y, hd.z - 0.03), skin);
+  }
+  const m = new THREE.Mesh(mergeGeometries(parts), personMat); m.castShadow = true; return m;
+}
 export function workstation(mats, { occupied, screen }) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(D_G.top, mats.oak); top.position.y = 0.745; top.castShadow = top.receiveShadow = true; g.add(top);
@@ -236,6 +275,7 @@ export function workstation(mats, { occupied, screen }) {
   const mon = new THREE.Mesh(D_G.mon, mats.screenBezel); mon.position.set(0, 1.08, -0.27); mon.castShadow = true; g.add(mon);
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.645, 0.375), new THREE.MeshBasicMaterial({ map: screen, toneMapped: false })); scr.position.set(0, 1.08, -0.2585); g.add(scr);
   const cm = new THREE.Mesh(D_G.chairMetal, mats.dark), cf = new THREE.Mesh(D_G.chairFabric, mats.fabric); cm.castShadow = cf.castShadow = true; g.add(cm, cf);
+  const person = occupied ? seatedPerson(0.55) : null; if (person) g.add(person); // chi lavora già al suo sito (sostituita dal personaggio 3D quando arriva)
   // indicatore di stato sul bordo della scrivania: verde acqua se libera, rosso discreto se occupata
   const ind = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: occupied ? new THREE.Color(0xff5a5a).multiplyScalar(1.4) : new THREE.Color(PALETTE.teal).multiplyScalar(2), toneMapped: false }));
   ind.position.set(0, 0.756, 0.392); g.add(ind);
@@ -243,7 +283,7 @@ export function workstation(mats, { occupied, screen }) {
   const halo = new THREE.Mesh(new THREE.CircleGeometry(1.1, 48), new THREE.MeshBasicMaterial({ color: PALETTE.teal, transparent: true, opacity: 0, depthWrite: false }));
   halo.rotation.x = -Math.PI / 2; halo.position.set(0, 0.02, 0.2); g.add(halo);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.6, 2.1), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, 0.8, 0.3); g.add(hit);
-  return { g, scr, ind, halo, hit };
+  return { g, scr, ind, halo, hit, person };
 }
 // targhetta sopra la scrivania: codice, stato, lucchetto (verde acqua se libera, rosso discreto se occupata)
 export function seatBadge(mats, id, free) {
