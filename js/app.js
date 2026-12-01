@@ -9,7 +9,7 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 import { RoundedBoxGeometry } from './vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { PALETTE, C } from './palette.js';
 import { buildV, buildTunnel, vShape } from './vgeometry.js';
-import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, setScreenScale, upgradeTexturesHD } from './world.js';
+import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, setScreenScale, upgradeTexturesHD, screenClock } from './world.js';
 import { detectQuality } from './quality.js';
 import { t, tr, lang, locale, LANGS } from './i18n.js';
 import { CameraRig } from './camera.js';
@@ -508,19 +508,25 @@ function backToLobby() {
 
 // 5 - dentro il reparto, le postazioni
 const deptPose = (k) => { const d = DEPTS[k], mid = (d.phi[0] + d.phi[1]) / 2, pt = innerWidth / innerHeight < 1; return P(polar(pt ? -1.6 : 2.2, mid, pt ? 5.4 : 4.3).add(LAB), polar(12.6, mid, pt ? 0.2 : 0.5).add(LAB), 54); }; // in verticale la camera arretra: si vedono tutte le postazioni
-function openDept(k, path) {
+function openDept(k, path, swing) {
   const from = store.state;
   if (!store.go('DEPARTMENT_INTERIOR', { dept: k, slot: null })) return;
-  picks = []; dock(null); say(null); tagAt(null); passOff(); resetSeat(); sound.whoosh();
+  picks = []; dock(null); say(null); tagAt(null); passOff(); resetSeat(); sound.whoosh(); if (!$('#cfg').hidden) conf.close(); // nessun pannello rimasto aperto davanti alle postazioni
   glow.dept = k; showCards(false);
   const to = deptPose(k), mid = (DEPTS[k].phi[0] + DEPTS[k].phi[1]) / 2;
   const via = from === 'DEPARTMENT_SELECTION' || from === 'FEATURE_SELECTION' ? [L(0, 3.4, 5.2), polar(2.2, mid, 3.6).add(LAB)] : [polar(4.5, mid + 25, 3.3).add(LAB), L(0, 3.8, 0)];
+  if (swing) { // da un reparto al vicino: la camera ruota lungo il cerchio, lo sguardo scorre sulle postazioni
+    const a = swing.from, d = ((mid - a + 540) % 360) - 180, b = a + d / 2;
+    rig.fly(to, { dur: reduce ? 1.2 : 2.3, via: [cam.position.clone().lerp(to.p, 0.5).add(new THREE.Vector3(0, 0.5, 0))], lookVia: [polar(12.6, b, 0.6).add(LAB)], onDone: () => seatsReady(k) });
+    return;
+  }
   rig.fly(to, path ? { dur: path.dur, via: [...path.via, L(0, 3.4, 5.2), polar(2.2, mid, 3.6).add(LAB)], onDone: () => seatsReady(k) } : { dur: 3.6, via, onDone: () => seatsReady(k) });
 }
 let seatFocus = null;
 function seatsReady(k) {
   if (store.state !== 'WORKSTATION_SELECTION') store.go('WORKSTATION_SELECTION');
   say(bookingOff ? t('bookingOff') : t('chooseSeat'));
+  showDeptNav(k);
   const list = lab.seats[k];
   const info = (s) => (s.slot.status === 'free' ? t('freeStart', { d: date(s.slot.start) }) : t('occupied'));
   const items = list.map((s) => ({
@@ -531,6 +537,27 @@ function seatsReady(k) {
   dock(items);
   picks = list.map((s) => ({ obj: s.hit, disabled: s.slot.status !== 'free' || bookingOff, on: () => chooseSeat(s), hover: (v) => hoverSeat(s, v, info(s)) }));
 }
+// passare da un reparto all'altro: swipe orizzontale, frecce della tastiera o i pulsanti ‹ ›
+// i reparti stanno in cerchio; sullo schermo la destra corrisponde all'angolo che cresce
+const DEPT_RING = Object.keys(DEPTS).sort((a, b) => (DEPTS[a].phi[0] + DEPTS[a].phi[1]) - (DEPTS[b].phi[0] + DEPTS[b].phi[1]));
+const deptMid = (k) => (DEPTS[k].phi[0] + DEPTS[k].phi[1]) / 2;
+function switchDept(dir) {
+  if (store.state !== 'WORKSTATION_SELECTION' || rig.busy) return;
+  const k = store.ctx.dept, i = DEPT_RING.indexOf(k), n = DEPT_RING[(i + dir + DEPT_RING.length) % DEPT_RING.length];
+  showDeptNav(n); openDept(n, null, { from: deptMid(k) });
+}
+const deptNav = $('#deptNav');
+function showDeptNav(k) {
+  $('#dnName').textContent = cfg.packages[k].name; $('#dnHint').textContent = matchMedia('(pointer: coarse)').matches ? t('swipeDept') : t('arrowsDept');
+  deptNav.hidden = false; requestAnimationFrame(() => deptNav.classList.add('on'));
+}
+store.on((st) => { if (st !== 'WORKSTATION_SELECTION' && st !== 'DEPARTMENT_INTERIOR') { deptNav.classList.remove('on'); deptNav.hidden = true; } });
+for (const b of deptNav.querySelectorAll('.dn-btn')) b.addEventListener('click', () => switchDept(+b.dataset.dir));
+addEventListener('keydown', (e) => { if (store.state === 'WORKSTATION_SELECTION' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest?.('input,textarea')) { e.preventDefault(); switchDept(e.key === 'ArrowRight' ? 1 : -1); } });
+{ let sx = 0, sy = 0, st0 = 0;
+  addEventListener('touchstart', (e) => { const t0 = e.touches[0]; sx = t0.clientX; sy = t0.clientY; st0 = performance.now(); }, { passive: true });
+  addEventListener('touchend', (e) => { if (store.state !== 'WORKSTATION_SELECTION') return; const c = e.changedTouches[0], dx = c.clientX - sx, dy = c.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && performance.now() - st0 < 900) switchDept(dx < 0 ? 1 : -1); }, { passive: true }); } // dito verso sinistra: il reparto alla sua destra
 function hoverSeat(s, on, info) { seatFocus = on ? s : null; s.badge.scale.setScalar(on ? 1.25 : 1); if (on) tagAt(s.g.localToWorld(new THREE.Vector3(0, 2.35, 0)), '', info); else tagAt(null); }
 let seatScreenOld = null, seatActive = null;
 function resetSeat() { if (seatActive) seatActive.badge.visible = true; if (seatActive && seatScreenOld) { seatActive.scr.material.map = seatScreenOld; } seatActive = seatScreenOld = null; }
@@ -852,6 +879,7 @@ function frame() {
     conf.anchor(((v.x + 1) / 2) * innerWidth, Math.min(((1 - v.y) / 2) * innerHeight + 6, innerHeight - hh - 12));
   }
   people.tick(dt, lab.lab.visible);
+  if (lab.lab.visible) { screenClock.value = now; const h = lab.lab.userData.holo; if (h) { h.rotation.y = now * 0.25; h.position.y = 2.0 + Math.sin(now * 0.9) * 0.05; } const hm = lab.lab.userData.holoMap; if (hm) hm.rotation.z = -now * 0.08; } // schermi verticali vivi e ologramma che ruota
   rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); if (space.stars.userData.twinkle) space.stars.userData.twinkle.value = reduce ? 0 : now; dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0); // il cielo è infinitamente lontano; la polvere segue la camera
   // nei voli dentro il laboratorio l'obiettivo "sente" la velocità: lieve separazione dei colori ai bordi e vignettatura più chiusa
   if (LAB_STATES.has(store.state)) { const sp = rdt > 0 ? cam.position.distanceTo(lastCam) / rdt : 0, tgt = reduce || !rig.busy ? 0 : Math.min(mobile ? 0.006 : 0.011, sp * 0.0009);

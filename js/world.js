@@ -133,6 +133,12 @@ export function makeMaterials(mobile) {
     pot: new THREE.MeshStandardMaterial({ color: 0x5b5752, roughness: 0.85, metalness: 0 }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x3f7a4a, roughness: 0.6, metalness: 0, side: THREE.DoubleSide }),
     navy: new THREE.MeshStandardMaterial({ color: 0x1b2a55, roughness: 0.65 }),
+    // v2.1 arredi da film: pelle tecnica nera, accenti nei colori del logo, metallo grafite satinato, cuscini in tessuto chiaro
+    leather: new THREE.MeshPhysicalMaterial({ color: 0x262a33, roughness: 0.38, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.4, sheen: 0.7, sheenRoughness: 0.45, sheenColor: new THREE.Color(0x6a7fa0), envMapIntensity: 1.2 }),
+    accent: new THREE.MeshStandardMaterial({ color: 0x17b8a6, roughness: 0.4, metalness: 0.1, emissive: new THREE.Color(0x0b6f66), emissiveIntensity: 0.6 }),
+    graphite: new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.34, metalness: 0.8, envMapIntensity: 1.1 }),
+    cushion: new THREE.MeshPhysicalMaterial({ map: photoTex('fabric', mobile, { rep: [2, 2] }), color: 0xc9ced8, roughness: 0.9, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xdfe8ff), envMapIntensity: 0.5 }),
+    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3fe0cc).multiplyScalar(1.8), toneMapped: false }),
     skin: new THREE.MeshStandardMaterial({ color: 0xd9c4b4, roughness: 0.7 }),
     plant: new THREE.MeshStandardMaterial({ color: 0x2f6b46, roughness: 0.85 }),
   };
@@ -254,23 +260,65 @@ export function person(mats, { seated = true } = {}) {
 // Le parti di ogni materiale sono fuse in una sola geometria condivisa: tante postazioni, poche chiamate di disegno.
 const mergeAny = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
 const box = (w, h, d, x, y, z, r = 0) => { const g = r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+// piano piegato ad arco (schermo curvo): concavo verso chi guarda (+z)
+const bent = (w, h, R, seg = 32) => { const g = new THREE.PlaneGeometry(w, h, seg, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) / R; p.setXYZ(i, R * Math.sin(a), p.getY(i), R * (1 - Math.cos(a))); } g.computeVertexNormals(); return g; };
+const MON = { w: 0.94, h: 0.37, R: 1.05, x: -0.1, y: 1.1, z: -0.24 };   // ultrawide curvo 21:9
+const VMON = { w: 0.23, h: 0.41, x: 0.63, y: 1.1, z: -0.2, ry: -0.42 }; // secondo schermo in verticale
+// lo schermo curvo è 21:9, il sito disegnato è 16:10: si mostra la parte alta (barra, menu, titolo), senza deformarlo
+const wideUv = (g) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 0.32 + 0.68 * uv.getY(i)); return g; };
 const D_G = (() => {
-  const frame = [];
-  for (const sx of [-0.69, 0.69]) { for (const sz of [-0.32, 0.32]) frame.push(box(0.04, 0.71, 0.04, sx, 0.36, sz)); frame.push(box(0.045, 0.025, 0.72, sx, 0.0125, 0)); frame.push(box(0.04, 0.03, 0.7, sx, 0.71, 0)); }
-  frame.push(box(1.34, 0.03, 0.03, 0, 0.71, -0.3));
-  frame.push(box(0.045, 0.24, 0.016, 0, 0.89, -0.31)); frame.push(box(0.23, 0.012, 0.17, 0, 0.766, -0.29, 0.005)); // piede del monitor
-  frame.push(box(0.43, 0.012, 0.135, 0, 0.766, 0.03, 0.004)); // tastiera in alluminio
-  const mouse = new THREE.SphereGeometry(0.035, 16, 10); mouse.scale(0.9, 0.45, 1.6); mouse.translate(0.32, 0.765, 0.04); frame.push(mouse);
-  // sedia: base a cinque razze, colonna a gas, braccioli
-  const ch = [], cz = 0.55, fab = [];
-  ch.push(new THREE.CylinderGeometry(0.026, 0.03, 0.3, 14).translate(0, 0.27, cz));
-  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; const l = new THREE.BoxGeometry(0.3, 0.028, 0.045); l.translate(0.15, 0.085, 0); l.rotateY(a); l.translate(0, 0, cz); ch.push(l); const w = new THREE.SphereGeometry(0.03, 10, 8); w.translate(0.29 * Math.cos(a), 0.032, -0.29 * Math.sin(a) + cz); ch.push(w); }
-  ch.push(box(0.4, 0.02, 0.38, 0, 0.43, cz)); ch.push(box(0.035, 0.38, 0.03, 0, 0.62, cz + 0.25));
-  for (const sx of [-0.27, 0.27]) { ch.push(box(0.03, 0.2, 0.03, sx, 0.54, cz + 0.02)); ch.push(box(0.055, 0.025, 0.24, sx, 0.65, cz + 0.02, 0.01)); }
-  fab.push(box(0.5, 0.08, 0.48, 0, 0.48, cz, 0.035));
-  const back = new RoundedBoxGeometry(0.47, 0.52, 0.07, 3, 0.03); back.rotateX(-0.12); back.translate(0, 0.86, cz + 0.27); fab.push(back);
-  return { frame: mergeAny(frame), chairMetal: mergeAny(ch), chairFabric: mergeAny(fab), top: new RoundedBoxGeometry(1.5, 0.035, 0.78, 2, 0.012), mon: new RoundedBoxGeometry(0.68, 0.41, 0.022, 2, 0.008) };
+  // scrivania: due gambe a lastra in grafite, traversa, piano in rovere
+  const metal = [];
+  for (const sx of [-0.74, 0.74]) { metal.push(box(0.05, 0.71, 0.66, sx, 0.365, -0.02, 0.012)); metal.push(box(0.09, 0.03, 0.74, sx, 0.015, -0.02, 0.01)); }
+  metal.push(box(1.42, 0.12, 0.025, 0, 0.62, -0.32, 0.008));
+  // braccio del monitor curvo e del verticale
+  metal.push(box(0.05, 0.36, 0.05, MON.x, 0.92, -0.36, 0.012)); metal.push(box(0.04, 0.04, 0.16, MON.x, 1.06, -0.3, 0.01)); metal.push(box(0.2, 0.014, 0.12, MON.x, 0.768, -0.34, 0.006));
+  metal.push(box(0.035, 0.28, 0.035, VMON.x, 0.89, -0.3, 0.01)); metal.push(box(0.15, 0.014, 0.1, VMON.x, 0.768, -0.3, 0.006));
+  // retro degli schermi
+  const backs = [];
+  const mb = bent(MON.w + 0.03, MON.h + 0.03, MON.R); mb.translate(0, 0, -0.012); mb.scale(1, 1, 1); mb.translate(MON.x, MON.y, MON.z); backs.push(mb);
+  const sh = new RoundedBoxGeometry(0.5, 0.26, 0.05, 2, 0.02); sh.translate(MON.x, MON.y, MON.z - 0.04); backs.push(sh);
+  const vb = new RoundedBoxGeometry(VMON.w + 0.025, VMON.h + 0.025, 0.02, 2, 0.006); vb.translate(0, 0, -0.012); vb.rotateY(VMON.ry); vb.translate(VMON.x, VMON.y, VMON.z); backs.push(vb);
+  // tastiera, tappetino, mouse, cuffie sul supporto
+  const peri = [];
+  peri.push(box(0.46, 0.018, 0.15, -0.08, 0.772, 0.06, 0.005));
+  const mouse = new THREE.SphereGeometry(0.035, 16, 10); mouse.scale(0.9, 0.45, 1.6); mouse.translate(0.3, 0.772, 0.07); peri.push(mouse);
+  const pad = new RoundedBoxGeometry(0.9, 0.004, 0.32, 2, 0.002); pad.translate(0, 0.765, 0.07);
+  const kbLight = new THREE.BoxGeometry(0.46, 0.003, 0.004); kbLight.translate(-0.08, 0.766, 0.137); // luce sotto la tastiera
+  // sedia da gaming: base a cinque razze in alluminio, colonna a gas, seduta con fianchetti, schienale sagomato con poggiatesta e ali
+  const cz = 0.55, ch = [], lth = [], acc = [];
+  ch.push(new THREE.CylinderGeometry(0.028, 0.034, 0.3, 14).translate(0, 0.27, cz));
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; const l = new THREE.BoxGeometry(0.31, 0.03, 0.05); l.translate(0.155, 0.09, 0); l.rotateY(a); l.translate(0, 0, cz); ch.push(l); const w = new THREE.SphereGeometry(0.032, 10, 8); w.translate(0.3 * Math.cos(a), 0.034, -0.3 * Math.sin(a) + cz); ch.push(w); }
+  ch.push(box(0.3, 0.03, 0.3, 0, 0.43, cz, 0.01));
+  for (const sx of [-0.29, 0.29]) { ch.push(box(0.035, 0.2, 0.035, sx, 0.55, cz + 0.03)); lth.push(box(0.075, 0.035, 0.26, sx, 0.665, cz + 0.02, 0.014)); }
+  lth.push(box(0.46, 0.08, 0.48, 0, 0.49, cz, 0.035));
+  for (const sx of [-0.235, 0.235]) { const b2 = new RoundedBoxGeometry(0.09, 0.11, 0.46, 3, 0.035); b2.rotateZ(sx < 0 ? 0.25 : -0.25); b2.translate(sx, 0.53, cz); lth.push(b2); }
+  // schienale da corsa: spalle larghe, vita stretta, poggiatesta con feritoie
+  const bs = new THREE.Shape(); bs.moveTo(-0.2, 0); bs.lineTo(0.2, 0); bs.quadraticCurveTo(0.27, 0.25, 0.25, 0.5); bs.quadraticCurveTo(0.24, 0.68, 0.17, 0.74); bs.lineTo(0.15, 0.94); bs.quadraticCurveTo(0, 1.0, -0.15, 0.94); bs.lineTo(-0.17, 0.74); bs.quadraticCurveTo(-0.24, 0.68, -0.25, 0.5); bs.quadraticCurveTo(-0.27, 0.25, -0.2, 0);
+  for (const x of [-0.075, 0.055]) { const h = new THREE.Path(); h.moveTo(x, 0.76); h.lineTo(x + 0.02, 0.76); h.lineTo(x + 0.02, 0.86); h.lineTo(x, 0.86); h.lineTo(x, 0.76); bs.holes.push(h); } // feritoie per le cinture, come sulle sedie da corsa
+  const back = new THREE.ExtrudeGeometry(bs, { depth: 0.09, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 3, curveSegments: 10 });
+  back.translate(0, 0, -0.045); back.rotateX(-0.1); back.translate(0, 0.53, cz + 0.27); lth.push(back);
+  // strisce colorate sullo schienale, davanti e dietro (la sedia si vede quasi sempre di spalle)
+  for (const zz of [0.178, 0.362]) for (const sx of [-1, 1]) { const st = new THREE.BoxGeometry(0.03, 0.6, 0.01); st.translate(sx * 0.115, 0.36, 0); st.rotateX(-0.1); st.translate(0, 0.53, cz + zz); acc.push(st); }
+  { const em = new THREE.BoxGeometry(0.16, 0.02, 0.01); em.translate(0, 0.7, 0); em.rotateX(-0.1); em.translate(0, 0.53, cz + 0.362); acc.push(em); }
+  return { metal: mergeAny(metal), backs: mergeAny(backs), peri: mergeAny(peri), pad, kbLight, chairMetal: mergeAny(ch), chairLeather: mergeAny(lth), chairAccent: mergeAny(acc),
+    top: new RoundedBoxGeometry(1.6, 0.04, 0.8, 2, 0.014), scr: wideUv(bent(MON.w, MON.h, MON.R)), vscr: new THREE.PlaneGeometry(VMON.w, VMON.h), scrUv: true };
 })();
+// lo schermo verticale: grafico che scorre e righe di codice, disegnati dalla scheda grafica (nessuna texture da aggiornare)
+export const screenClock = { value: 0 };
+const _vmat = {};
+const vScreen = (hex, phase) => { const key = hex + ':' + phase; return _vmat[key] || (_vmat[key] = new THREE.ShaderMaterial({ toneMapped: false, uniforms: { t: screenClock, c: { value: new THREE.Color(hex) }, ph: { value: phase } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform float t;uniform vec3 c;uniform float ph;varying vec2 vUv;float h(float n){return fract(sin(n*91.7+ph*13.1)*43758.5453);}
+    void main(){vec2 u=vUv;float T=t+ph*7.;vec3 col=vec3(.018,.03,.06);
+      if(u.y>.94)col=vec3(.05,.09,.15);
+      if(u.y>.955&&u.y<.985&&u.x>.06&&u.x<.12)col=c;
+      if(u.y>.6&&u.y<.9){float gx=u.x*7.+T*.5;float g=.75+.05*sin(gx*1.7)+.04*sin(gx*3.3+1.)+.025*sin(gx*7.3);if(abs(u.y-g)<.006)col=c*1.5;else if(u.y<g)col+=c*.09;
+        if(fract(u.x*6.)<.02||fract((u.y-.6)*20.)<.03)col+=vec3(.02,.03,.05);}
+      if(u.y>.5&&u.y<.57){float bx=floor(u.x*10.);float bh=h(bx+floor(T*.7));if(fract(u.x*10.)<.7&&(u.y-.5)/.07<bh)col=mix(c,vec3(.4,.55,1.),bh)*.8;}
+      if(u.y<.46&&u.y>.04){float s=(u.y+T*.035)*34.;float r=floor(s),ly=fract(s);float ind=.07+.1*floor(h(r*3.1)*3.);float len=.15+.55*h(r*1.7);
+        if(ly>.32&&ly<.68&&u.x>ind&&u.x<ind+len)col=mix(vec3(.32,.45,.66),c,step(.72,h(r*9.)));}
+      gl_FragColor=vec4(col,1.);}` })); };
 // ---------- persone sedute alle postazioni occupate ----------
 // Una persona = una sola geometria con i colori nei vertici (vestiti, pelle, capelli, scarpe): una chiamata di disegno.
 const SHIRT = [0xe9ecef, 0x8a94a6, 0x2f6f68, 0x8c3b4a, 0x4a6aa8, 0xc9b79c, 0xf2e6d0, 0x5a606b];
@@ -312,18 +360,19 @@ function seatedPerson(cz) {
 }
 let _halo = null;
 const HALO = () => _halo || (_halo = canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.55, 'rgba(255,255,255,.35)'); g.addColorStop(0.86, 'rgba(255,255,255,.55)'); g.addColorStop(0.9, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }));
-export function workstation(mats, { occupied, screen }) {
+export function workstation(mats, { occupied, screen, accent = 0x3fe0cc, phase = 0 }) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(D_G.top, mats.oak); top.position.y = 0.745; top.castShadow = top.receiveShadow = true; g.add(top);
-  const fr = new THREE.Mesh(D_G.frame, mats.frame); fr.castShadow = true; g.add(fr);
-  const mon = new THREE.Mesh(D_G.mon, mats.screenBezel); mon.position.set(0, 1.08, -0.27); mon.castShadow = true; g.add(mon);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.645, 0.375), new THREE.MeshBasicMaterial({ map: screen, toneMapped: false })); scr.position.set(0, 1.08, -0.2585); g.add(scr);
-  const cm = new THREE.Mesh(D_G.chairMetal, mats.dark), cf = new THREE.Mesh(D_G.chairFabric, mats.fabric); cm.castShadow = cf.castShadow = true; g.add(cm, cf);
+  const mt = new THREE.Mesh(D_G.metal, mats.graphite); mt.castShadow = true; g.add(mt);
+  const bk = new THREE.Mesh(D_G.backs, mats.screenBezel); bk.castShadow = true; g.add(bk);
+  g.add(new THREE.Mesh(D_G.peri, mats.screenBezel), new THREE.Mesh(D_G.pad, mats.dark), new THREE.Mesh(D_G.kbLight, mats.glow));
+  const scr = new THREE.Mesh(D_G.scr, new THREE.MeshBasicMaterial({ map: screen, toneMapped: false })); scr.position.set(MON.x, MON.y, MON.z); g.add(scr);
+  const vs = new THREE.Mesh(D_G.vscr, vScreen(accent, phase)); vs.position.set(VMON.x, VMON.y, VMON.z); vs.rotation.y = VMON.ry; vs.translateZ(0.002); g.add(vs);
+  const cm = new THREE.Mesh(D_G.chairMetal, mats.frame), cl = new THREE.Mesh(D_G.chairLeather, mats.leather), ca = new THREE.Mesh(D_G.chairAccent, mats.accent); cm.castShadow = cl.castShadow = true; g.add(cm, cl, ca);
   const person = occupied ? seatedPerson(0.55) : null; if (person) g.add(person); // chi lavora già al suo sito (sostituita dal personaggio 3D quando arriva)
-  // indicatore di stato sul bordo della scrivania: verde acqua se libera, rosso discreto se occupata
-  const ind = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: occupied ? new THREE.Color(0xff5a5a).multiplyScalar(1.4) : new THREE.Color(PALETTE.teal).multiplyScalar(2), toneMapped: false }));
-  ind.position.set(0, 0.756, 0.392); g.add(ind);
-  // alone a terra per le libere
+  // striscia LED sul bordo della scrivania: verde acqua se libera, rosso discreto se occupata
+  const ind = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.008, 0.012), new THREE.MeshBasicMaterial({ color: occupied ? new THREE.Color(0xff5a5a).multiplyScalar(1.4) : new THREE.Color(PALETTE.teal).multiplyScalar(2), toneMapped: false }));
+  ind.position.set(0, 0.742, 0.402); g.add(ind);
   const halo = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), new THREE.MeshBasicMaterial({ map: HALO(), color: new THREE.Color(PALETTE.teal).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); // alone morbido, non un disco piatto
   halo.rotation.x = -Math.PI / 2; halo.position.set(0, 0.02, 0.2); g.add(halo);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.6, 2.1), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, 0.8, 0.3); g.add(hit);
@@ -400,7 +449,30 @@ export function buildLab(scene, mats, data, mobile) {
   wall(R_LAB - 5.6, 0, 5.4); wall(R_LAB - 5.6, 180, 5.4); wall(R_LAB - 5.6, 270, 5.4);
   // atrio: anello di luce, banco circolare
   const ringL = add(new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.018, 8, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.teal).multiplyScalar(1.3), toneMapped: false })), 0, 4.6, 0); ringL.rotation.x = Math.PI / 2;
-  const desk = add(new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.35, 16, 64, Math.PI * 1.4), mats.satin), 0, 0.85, -1.8); desk.rotation.x = Math.PI / 2; desk.rotation.z = Math.PI * 0.3;
+  // isola di comando al centro: piedistallo in grafite, piano di vetro con anello di luce, ologramma della Terra che ruota
+  const isle = new THREE.Group(); isle.position.set(0, 0.31, -1.8); lab.add(isle);
+  { const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.95, 0.78, 72), mats.graphite); ped.position.y = 0.39; ped.castShadow = ped.receiveShadow = true; isle.add(ped);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.22, 0.08, 72), mats.dark); foot.position.y = 0.04; isle.add(foot);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.12, 0.1, 96), new THREE.MeshPhysicalMaterial({ color: 0x0a1222, roughness: 0.18, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2 })); top.position.y = 0.83; isle.add(top);
+    // mappa olografica sul piano: anelli concentrici, tacche, settori
+    const map = new THREE.Mesh(new THREE.CircleGeometry(1.16, 96), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, map: canvasTex(1024, 1024, (c, w) => { c.translate(w / 2, w / 2); c.strokeStyle = 'rgba(95,230,215,.75)';
+      for (const [r, lw] of [[480, 4], [400, 2], [300, 2], [190, 3], [90, 2]]) { c.lineWidth = lw; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke(); }
+      for (let i = 0; i < 120; i++) { const a = (i / 120) * Math.PI * 2, l = i % 10 ? 14 : 34; c.lineWidth = i % 10 ? 2 : 4; c.beginPath(); c.moveTo(Math.cos(a) * 480, Math.sin(a) * 480); c.lineTo(Math.cos(a) * (480 - l), Math.sin(a) * (480 - l)); c.stroke(); }
+      c.strokeStyle = 'rgba(95,170,255,.55)'; c.lineWidth = 26; for (const [a0, a1] of [[0.2, 1.1], [2.2, 2.9], [3.6, 5.2]]) { c.beginPath(); c.arc(0, 0, 350, a0, a1); c.stroke(); }
+      c.fillStyle = 'rgba(160,240,255,.9)'; for (let i = 0; i < 14; i++) { const a = i * 2.39, r = 120 + (i * 37) % 260; c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r, 7, 0, Math.PI * 2); c.fill(); } }) }));
+    map.rotation.x = -Math.PI / 2; map.position.y = 0.885; isle.add(map); isle.userData.map = map;
+    for (const [y, r] of [[0.885, 1.255], [0.085, 1.2]]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 160), mats.glow); ring.rotation.x = Math.PI / 2; ring.position.y = y; isle.add(ring); }
+    // feritoie luminose verticali sulla colonna
+    const slit = new THREE.BoxGeometry(0.018, 0.5, 0.01), sl = []; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, g2 = slit.clone(); g2.rotateX(-0.31); g2.translate(0, 0, 0.79); g2.rotateY(a); g2.translate(0, 0.4, 0); sl.push(g2); }
+    isle.add(new THREE.Mesh(mergeAny(sl), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.azure).multiplyScalar(1.4), toneMapped: false })));
+    const holo = new THREE.Group(); holo.position.y = 2.0; isle.add(holo);
+    holo.add(new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.62, 2)), new THREE.LineBasicMaterial({ color: new THREE.Color(PALETTE.teal).multiplyScalar(1.6), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })));
+    const dots = new THREE.BufferGeometry(), dp = [], gold = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < 700; i++) { const y = 1 - (i / 699) * 2, r = Math.sqrt(1 - y * y), a = i * gold; dp.push(Math.cos(a) * r * 0.6, y * 0.6, Math.sin(a) * r * 0.6); } dots.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3));
+    holo.add(new THREE.Points(dots, new THREE.PointsMaterial({ color: new THREE.Color(0x9fe8ff).multiplyScalar(1.4), size: 0.022, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })));
+    for (const [r, tilt] of [[0.86, 0.35], [1.0, -0.5]]) { const o = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 4, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.azure).multiplyScalar(1.8), transparent: true, opacity: 0.6, toneMapped: false, depthWrite: false })); o.rotation.set(Math.PI / 2 + tilt, 0, tilt); holo.add(o); }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.1, 1.1, 48, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { c: { value: new THREE.Color(PALETTE.teal) } },
+      vertexShader: 'varying float vY;void main(){vY=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;varying float vY;void main(){gl_FragColor=vec4(c*1.3,.16*(1.-vY)*(1.-vY));}' }));
+    beam.position.y = 1.44; isle.add(beam); lab.userData.holo = holo; lab.userData.holoMap = isle.userData.map; }
   // luci: una per reparto con il suo colore, una bianca nell'atrio
   const lights = {};
   for (const [k, d] of Object.entries(DEPTS)) {
@@ -408,6 +480,11 @@ export function buildLab(scene, mats, data, mobile) {
     const arc = new THREE.Mesh(new THREE.TorusGeometry(R_LAB - 0.5, 0.035, 8, 64, rad(d.phi[1] - d.phi[0])), new THREE.MeshBasicMaterial({ color: d.color.clone().multiplyScalar(2.4), toneMapped: false }));
     arc.rotation.x = -Math.PI / 2; arc.rotation.z = -rad(d.phi[1]); arc.position.y = H_FACADE + 0.1; lab.add(arc); d.arc = arc;
   }
+  // fasci di luce dalla cupola su ogni reparto (scenografia): cono additivo che sfuma verso il basso e ai bordi
+  const shaftMat = (col) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { c: { value: col.clone() } },
+    vertexShader: 'varying vec2 vU;varying vec3 vN;varying vec3 vV;void main(){vU=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'uniform vec3 c;varying vec2 vU;varying vec3 vN;varying vec3 vV;void main(){float e=pow(abs(dot(vN,vV)),1.6);gl_FragColor=vec4(c,.075*e*smoothstep(0.,.9,vU.y));}' });
+  for (const [k, d] of Object.entries(DEPTS)) { const mid = (d.phi[0] + d.phi[1]) / 2, sh = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 3.4, 6.4, 40, 1, true), shaftMat(d.color)); sh.position.copy(polar(11.4, mid, 3.5)); lab.add(sh); }
   for (const k of ['start', 'business']) { const d = DEPTS[k], rg = new THREE.Mesh(new THREE.RingGeometry(8.4, 15.9, 72, 1, -rad(d.phi[1] - 3), rad(d.phi[1] - d.phi[0] - 6)), mats.carpet); rg.rotation.x = -Math.PI / 2; rg.position.y = 0.315; rg.receiveShadow = true; lab.add(rg); }
   { const d = DEPTS.custom, rug = new THREE.Mesh(new THREE.CircleGeometry(3.3, 64), mats.carpet); rug.rotation.x = -Math.PI / 2; rug.position.copy(polar(11, (d.phi[0] + d.phi[1]) / 2, 0.315)); rug.receiveShadow = true; lab.add(rug); }
   const lobbyLight = new THREE.PointLight(0xeaf2ff, mobile ? 30 : 45, 18, 2); lobbyLight.position.set(0, 4.2, 0); lab.add(lobbyLight);
@@ -430,7 +507,7 @@ export function buildLab(scene, mats, data, mobile) {
     const d = DEPTS[k], per = Math.ceil(list.length / radii.length); let i = 0;
     for (const r of radii) for (let j = 0; j < per && i < list.length; j++, i++) {
       const phi = d.phi[0] + (d.phi[1] - d.phi[0]) * ((j + 0.5) / per);
-      const ws = workstation(mats, { occupied: list[i].status !== 'free', screen: siteScreen(d.color.getStyle()) });
+      const ws = workstation(mats, { occupied: list[i].status !== 'free', screen: siteScreen(d.color.getStyle()), accent: d.color.getHex(), phase: i % 3 });
       ws.g.position.copy(polar(r, phi, 0.31)); ws.g.rotation.y = outward(phi); lab.add(ws.g);
       const b = seatBadge(mats, list[i].id, list[i].status === 'free'); b.position.set(0, 1.72, 0.35); ws.g.add(b);
       seats[k].push({ ...ws, k, slot: list[i], phi, r, badge: b });
@@ -444,18 +521,31 @@ export function buildLab(scene, mats, data, mobile) {
     const d = DEPTS.premium, phi = d.phi[0] + (d.phi[1] - d.phi[0]) * ((i + 0.5) / arr.length), c = polar(12.2, phi, 0.31);
     const box = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3, 3.6), mats.facade); box.position.copy(c).setY(1.85); box.rotation.y = outward(phi); lab.add(box);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.4 })); e.position.copy(box.position); e.rotation.copy(box.rotation); lab.add(e);
-    const ws = workstation(mats, { occupied: slot.status !== 'free', screen: siteScreen(d.color.getStyle()) }); ws.g.position.copy(c); ws.g.rotation.y = outward(phi); lab.add(ws.g);
+    const ws = workstation(mats, { occupied: slot.status !== 'free', screen: siteScreen(d.color.getStyle()), accent: d.color.getHex(), phase: i % 3 }); ws.g.position.copy(c); ws.g.rotation.y = outward(phi); lab.add(ws.g);
     const b = seatBadge(mats, slot.id, slot.status === 'free'); b.position.set(0, 1.72, 0.35); ws.g.add(b);
     seats.premium.push({ ...ws, k: 'premium', slot, phi, r: 12.2, badge: b });
   });
   // Su misura: salotto con grande schermo
   {
     const d = DEPTS.custom, mid = (d.phi[0] + d.phi[1]) / 2, c = polar(11, mid, 0.31);
-    const sofa = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.42, 16, 80, Math.PI * 1.25), mats.fabric); sofa.rotation.x = -Math.PI / 2; sofa.rotation.z = rad(mid) + Math.PI * 0.38; sofa.position.copy(c).setY(0.75); lab.add(sofa);
-    const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 48), mats.oak); tb.position.copy(c).setY(0.85); lab.add(tb);
+    // divano modulare curvo: basamento in grafite sospeso con luce sotto, cuscini di seduta e schienale in tessuto chiaro
+    const n = 7, span = 168, baseG = [], cushG = [], backG = [];
+    for (let i = 0; i < n; i++) {
+      const th = mid + 180 + (i - (n - 1) / 2) * (span / (n - 1)), m = new THREE.Matrix4().compose(polar(2.25, th, 0.31).add(c).setY(0.31), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), outward(th)), new THREE.Vector3(1, 1, 1));
+      baseG.push(box(1.02, 0.2, 0.84, 0, 0.17, 0, 0.03).applyMatrix4(m));
+      cushG.push(box(0.98, 0.16, 0.7, 0, 0.35, 0.05, 0.07).applyMatrix4(m));
+      backG.push(box(1.12, 0.46, 0.22, 0, 0.6, -0.33, 0.09).applyMatrix4(m));
+      if (i === 0 || i === n - 1) backG.push(box(0.2, 0.32, 0.82, (i ? 1 : -1) * 0.56, 0.47, 0, 0.08).applyMatrix4(m)); // braccioli alle estremità
+    }
+    const sb = new THREE.Mesh(mergeAny(baseG), mats.graphite), sc = new THREE.Mesh(mergeAny(cushG), mats.cushion), sbk = new THREE.Mesh(mergeAny(backG), mats.cushion); sb.castShadow = sc.castShadow = sbk.castShadow = true; lab.add(sb, sc, sbk);
+    const under = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.02, 6, 120, rad(span + 14)), mats.glow); under.rotation.x = -Math.PI / 2; under.rotation.z = -rad(mid + 180 + (span + 14) / 2); under.position.copy(c).setY(0.33); lab.add(under);
+    // tavolino: piano di vetro su piedistallo in grafite, bordo luminoso
+    const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.4, 32), mats.graphite); tp.position.copy(c).setY(0.51); lab.add(tp);
+    const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.035, 64), mats.facade); tb.position.copy(c).setY(0.73); lab.add(tb);
+    const tr2 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.012, 6, 120), mats.glow); tr2.rotation.x = Math.PI / 2; tr2.position.copy(c).setY(0.73); lab.add(tr2);
     const scrP = polar(16.6, mid, 2.1), scr = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.4), new THREE.MeshBasicMaterial({ map: siteScreen(d.color.getStyle(), tr('packages', 'custom', 'name', 'Su misura')), toneMapped: false })); scr.position.copy(scrP); scr.lookAt(new THREE.Vector3(0, 2.1, 0)); lab.add(scr);
     (data.slots.custom || []).forEach((slot, i) => {
-      const phi = mid + (i - 0.5) * 16, ws = workstation(mats, { occupied: slot.status !== 'free', screen: siteScreen(d.color.getStyle(), tr('packages', 'custom', 'name', 'Su misura')) });
+      const phi = mid + (i - 0.5) * 16, ws = workstation(mats, { occupied: slot.status !== 'free', screen: siteScreen(d.color.getStyle(), tr('packages', 'custom', 'name', 'Su misura')), accent: d.color.getHex(), phase: i % 3 });
       ws.g.position.copy(polar(14.2, phi, 0.31)); ws.g.rotation.y = outward(phi); lab.add(ws.g); const b = seatBadge(mats, slot.id, slot.status === 'free'); b.position.set(0, 1.72, 0.35); ws.g.add(b); seats.custom.push({ ...ws, k: 'custom', slot, phi, r: 14.2, badge: b });
     });
   }

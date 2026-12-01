@@ -533,3 +533,16 @@ body{font-size:15px;font-feature-settings:"ss01","cv11";text-rendering:optimizeL
     background:rgba(7,14,30,.975);border-top:1px solid rgba(160,230,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
   #pass .route{margin:14px 0 12px}#pass .fields>div{padding:5px 0}
 }
+/* selettore dei reparti nella scelta della postazione: ‹ nome › con suggerimento del gesto */
+#deptNav{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top,0px));z-index:4;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.3);
+  transform:translate(-50%,-6px);opacity:0;transition:opacity var(--d3) var(--ease-out),transform var(--d3) var(--ease-out)}
+#deptNav.on{opacity:1;transform:translate(-50%,0)}
+.dn-btn{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.06);color:#dffbf6;display:grid;place-items:center;cursor:pointer;transition:background var(--d1),transform var(--d1)}
+.dn-btn:hover{background:rgba(127,240,224,.16)}.dn-btn:active{transform:scale(.92)}
+.dn-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dn-mid{display:grid;justify-items:center;min-width:150px;padding:0 6px;text-align:center}
+.dn-mid b{font-family:var(--display);font-weight:500;font-size:16px;letter-spacing:.02em;color:#fff}
+.dn-mid small{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#a9c2dc;white-space:nowrap}
+@media (max-width:560px){#deptNav{top:calc(112px + env(safe-area-inset-top,0px))}.dn-mid{min-width:130px}}
+@media (prefers-reduced-motion:reduce){#deptNav{transition:opacity .2s;transform:translate(-50%,0)}}
