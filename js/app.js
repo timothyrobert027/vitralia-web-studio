@@ -153,7 +153,7 @@ const rig = new CameraRig(cam);
 const adj = (f) => { const a = innerWidth / innerHeight; if (a >= 1.2) return f; return Math.min(74, (2 * Math.atan((Math.tan(rad(f) / 2) * 1.45) / a) * 180) / Math.PI); };
 const P = (p, t, fov) => ({ p: p.clone ? p.clone() : new THREE.Vector3(...p), t: t.clone ? t.clone() : new THREE.Vector3(...t), fov: adj(fov) });
 
-let composer = null, bloom = null, lens = null;
+let composer = null, bloom = null, lens = null, fxaa = null;
 function makeComposer() {
   composer = new EffectComposer(renderer);
   if (Q.msaa && renderer.capabilities.isWebGL2) { composer.renderTarget1.samples = Q.msaa; composer.renderTarget2.samples = Q.msaa; } // bordi lisci anche con gli effetti
@@ -161,6 +161,15 @@ function makeComposer() {
   bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), mobile ? 0.45 : 0.6, 0.55, 0.86);
   composer.addPass(bloom); bloom.enabled = Q.bloom;
   composer.addPass(new OutputPass());
+  // senza MSAA (dispositivi deboli): antialiasing FXAA, leggero, toglie le scalette dai bordi
+  if (!(Q.msaa && renderer.capabilities.isWebGL2)) { fxaa = new ShaderPass({ uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2(1 / (innerWidth * dpr), 1 / (innerHeight * dpr)) } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 px;varying vec2 vUv;float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
+      void main(){vec3 cM=texture2D(tDiffuse,vUv).rgb,nw=texture2D(tDiffuse,vUv+vec2(-1.,-1.)*px).rgb,ne=texture2D(tDiffuse,vUv+vec2(1.,-1.)*px).rgb,sw=texture2D(tDiffuse,vUv+vec2(-1.,1.)*px).rgb,se=texture2D(tDiffuse,vUv+vec2(1.,1.)*px).rgb;
+        float lM=L(cM),lNW=L(nw),lNE=L(ne),lSW=L(sw),lSE=L(se),mn=min(lM,min(min(lNW,lNE),min(lSW,lSE))),mx=max(lM,max(max(lNW,lNE),max(lSW,lSE)));
+        vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE)));float red=max((lNW+lNE+lSW+lSE)*.03125,1./128.);float rc=1./(min(abs(dir.x),abs(dir.y))+red);dir=clamp(dir*rc,-8.,8.)*px;
+        vec3 a=.5*(texture2D(tDiffuse,vUv+dir*(1./3.-.5)).rgb+texture2D(tDiffuse,vUv+dir*(2./3.-.5)).rgb);vec3 b=a*.5+.25*(texture2D(tDiffuse,vUv-dir*.5).rgb+texture2D(tDiffuse,vUv+dir*.5).rgb);
+        float lB=L(b);gl_FragColor=vec4((lB<mn||lB>mx)?a:b,1.);}` }); composer.addPass(fxaa); }
   // finitura da obiettivo cinematografico: grana fine, vignettatura morbida, lieve separazione dei colori ai bordi (più forte in velocità)
   lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, time: { value: 0 }, ca: { value: 0 }, vig: { value: 0.32 }, flash: { value: 0 }, grain: { value: mobile ? 0.025 : 0.035 }, warp: { value: 0 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -828,7 +837,7 @@ async function returnFromStripe() {
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
   if (rig.at) cam.fov = rig.at.fov;
-  cam.updateProjectionMatrix(); composer.setPixelRatio(dpr); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2);
+  cam.updateProjectionMatrix(); composer.setPixelRatio(dpr); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2); if (fxaa) fxaa.uniforms.px.value.set(1 / (w * dpr), 1 / (h * dpr));
   if (!ui.pass.hidden) fitPass();
 }
 addEventListener('resize', () => { dprTarget = dprFor(); dpr = Math.min(dpr, dprTarget); renderer.setPixelRatio(dpr); resize(); });
@@ -892,7 +901,7 @@ function frame() {
   // qualità adattiva: se il computer fatica si abbassa la risoluzione, poi si spegne il bagliore
   frames++; if (now - fpsT > 1.2) { const fps = frames / (now - fpsT); frames = 0; fpsT = now;
     // se il dispositivo fatica: prima si spegne il bagliore, poi si abbassa la risoluzione ma mai sotto quella nativa (sotto i testi diventano illeggibili)
-    const dprFloor = Math.min(1, devicePixelRatio || 1);
+    const dprFloor = Math.min(dprTarget, Math.max(1, (devicePixelRatio || 1) * 0.6)); // sugli schermi retina mai sotto il 60%: prima scendeva a un terzo e tutto si sgranava
     if (fps < 30 && bloom.enabled && ++slowCount > 1) { bloom.enabled = false; slowCount = 0; }
     else if (fps < 30 && dpr > dprFloor) { dpr = Math.max(dprFloor, dpr * 0.85); renderer.setPixelRatio(dpr); resize(); fastCount = 0; }
     else if (fps > 56 && dpr < dprTarget - 0.01 && ++fastCount > 2) { dpr = Math.min(dprTarget, dpr * 1.12); renderer.setPixelRatio(dpr); resize(); fastCount = 0; } } // se c'è margine, la nitidezza risale

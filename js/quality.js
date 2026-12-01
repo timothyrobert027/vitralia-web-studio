@@ -7,7 +7,9 @@
 export const TIERS = {
   ultra: { tier: 'ultra', glass: true, shadows: 4096, bloom: true, msaa: 4, pxBudget: 8.3e6, dprMax: 2, tex: 'hd', light: false },
   high: { tier: 'high', glass: true, shadows: 2048, bloom: true, msaa: 4, pxBudget: 4.2e6, dprMax: 2, tex: 'base', light: false },
-  medium: { tier: 'medium', glass: false, shadows: 0, bloom: true, msaa: 0, pxBudget: 3.4e6, dprMax: 2, tex: 'base', light: true },
+  // iPhone e iPad recenti: la grafica Apple regge bordi lisci (MSAA 4x) e quasi la risoluzione piena dello schermo retina
+  mobile: { tier: 'mobile', glass: false, shadows: 0, bloom: true, msaa: 4, pxBudget: 2.0e6, dprMax: 2.5, tex: 'base', light: true },
+  medium: { tier: 'medium', glass: false, shadows: 0, bloom: true, msaa: 2, pxBudget: 3.4e6, dprMax: 2, tex: 'base', light: true },
   low: { tier: 'low', glass: false, shadows: 0, bloom: false, msaa: 0, pxBudget: 1.2e6, dprMax: 1, tex: 'm', light: true },
 };
 
@@ -27,6 +29,7 @@ export function detectQuality({ coarse, forced }) {
   if (!gl2) return pick('low', 'solo WebGL 1');
   if (coarse) { // telefoni e tablet
     if (mem <= 3 || /mali-4|mali-t|adreno \(tm\) [2-5]\d\d\b|powervr/.test(renderer)) return pick('low', 'telefono datato');
+    if (/apple/.test(renderer)) return pick('mobile', 'iPhone / iPad');
     return pick('medium', 'telefono');
   }
   if (/intel.*(hd graphics ?([2-4]\d{3}|$)|gma)|mobile intel|radeon hd [2-7]\d{3}|geforce (8|9|[1-7]\d\d)\d* ?m?\b/.test(renderer) || mem <= 2) return pick('low', 'scheda grafica datata');
