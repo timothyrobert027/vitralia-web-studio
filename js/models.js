@@ -25,8 +25,10 @@ function instances(gltf, parent, place, env = 1.0) {
 }
 const TRS = (x, y, z, yaw, s) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s, s, s));
 
-export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab }) {
-  const L = new GLTFLoader();
+export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, ready = (r, f) => f() }) {
+  const L0 = new GLTFLoader();
+  // ogni modello, appena scaricato, passa da ready(): shader e texture pronti prima che compaia (niente scatti)
+  const L = { load: (url, cb, p, err) => L0.load(url, (g) => ready(g.scene, () => cb(g), /desk2|chair|plant|column/.test(url)), p, err) };
   // --- arredo del laboratorio: scrivanie, sedie, piante e colonne di dettaglio (modelli generati con Higgsfield) ---
   if (lab) {
     const seats = Object.values(lab.seats).flat(); for (const st of seats) st.g.updateMatrix();

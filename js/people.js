@@ -13,12 +13,15 @@ export function seatPeople(seats) {
   for (const k of Object.keys(seats)) for (const s of seats[k]) if (s.person) occupied.push(s);
   if (!occupied.length) return { load() {}, tick() {} };
   let started = false;
-  const load = () => { if (started) return; started = true;
+  const load = (ready = (r, f) => f()) => { if (started) return; started = true;
   const loader = new GLTFLoader();
   const get = (f) => new Promise((ok) => loader.load(`assets/people/${f}.glb`, ok, undefined, () => ok(null)));
   Promise.all(FILES.map(get)).then((list) => {
-    const models = list.filter((g) => g && g.animations && g.animations.length);
-    if (!models.length) return;
+    const ok = list.filter((g) => g && g.animations && g.animations.length);
+    if (!ok.length) return;
+    let left = ok.length; for (const g of ok) ready(g.scene, () => { if (--left === 0) place(ok); }); // prima si preparano shader e texture, poi si siedono
+  });
+  const place = (models) => {
     // per ogni modello: dove sono le anche durante l'animazione, per sedersi esattamente sulla sedia
     const protos = models.map((g) => {
       const root = g.scene, clip = g.animations[0], mx = new THREE.AnimationMixer(root), act = mx.clipAction(clip);
@@ -47,7 +50,7 @@ export function seatPeople(seats) {
       a.setLoop(THREE.LoopPingPong, Infinity); a.play(); a.time = (i * 1.37) % P.clip.duration; a.timeScale = 0.85 + (i % 3) * 0.1; // ognuno respira e si muove con il suo ritmo
       mixers.push(mx); s.g.add(m); s.person.visible = false; s.model = m;
     });
-  });
+  };
   };
   const api = { load, protos: null, tick(dt, active) { if (!active) return; for (const m of mixers) m.update(dt); } };
   return api;

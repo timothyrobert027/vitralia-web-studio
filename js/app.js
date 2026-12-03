@@ -23,6 +23,18 @@ import { makeExplorer, makeGift } from './explore.js';
 import { configurator } from './configurator.js';
 import { buildRooms, ROOMS, ROOM_ORDER } from './rooms.js';
 
+// Immagini decodificate in sottofondo (img.decode) prima di salire sulla scheda grafica: senza, il browser le decodifica
+// nell'istante in cui servono e il disegno si ferma (le texture grandi della Terra e del laboratorio facevano scattare l'intro).
+// Poi ogni immagine arrivata entra nella coda di preparazione (texArrived, più sotto) e sale sulla scheda un po' per volta.
+let texArrived = (tex, cb) => { tex.needsUpdate = true; if (cb) cb(tex); };
+THREE.TextureLoader.prototype.load = function (url, onLoad, onProgress, onError) {
+  const tex = new THREE.Texture(), il = new THREE.ImageLoader(this.manager);
+  il.setCrossOrigin(this.crossOrigin); il.setPath(this.path);
+  il.load(url, (img) => { const fin = () => { tex.image = img; texArrived(tex, onLoad); };
+    if (img && img.decode) img.decode().then(fin, fin); else fin(); }, onProgress, onError);
+  return tex;
+};
+
 // tutto il sito vive in una funzione asincrona: i browser meno recenti non accettano "await" fuori da una funzione
 (async function main() {
 
@@ -113,6 +125,7 @@ try {
 } catch {
   $('#loading').hidden = true; $('#nogl').hidden = false; throw new Error('WebGL non disponibile');
 }
+window.vitralia.renderer = renderer;
 // risoluzione limitata a un numero di pixel sostenibile: su schermi grandi e retina il disegno a piena risoluzione bloccava la grafica
 const pxBudget = () => Q.pxBudget;
 const dprFor = () => Math.min(devicePixelRatio || 1, Q.dprMax, Math.max(1, Math.sqrt(pxBudget() / (innerWidth * innerHeight))));
@@ -240,7 +253,7 @@ function panes3d() {
   return chosen;
 }
 let modelsAsked = false;
-store.on((st) => { if (st === 'LAB_EXTERIOR' || st === 'LAUNCH') { people.load(); if (!modelsAsked) { modelsAsked = true; loadModels({ rk, lounge: lab.lounge, canvasTex, base, R_LAB, mobile, lab }); } } }); // si scaricano quando si arriva al laboratorio, non durante l'intro
+store.on((st) => { if (st === 'LAB_EXTERIOR' || st === 'LAUNCH') { people.load(ready); if (!modelsAsked) { modelsAsked = true; loadModels({ rk, lounge: lab.lounge, canvasTex, base, R_LAB, mobile, lab, ready }); } } }); // si scaricano quando si arriva al laboratorio, non durante l'intro
 if (!mobile) Object.assign(mats.cardGlass, { color: new THREE.Color(0xd8fff8), attenuationColor: new THREE.Color(0x3aa7b4), attenuationDistance: 1.4, thickness: 0.5, roughness: 0.22, emissive: new THREE.Color(0x0c3a44), emissiveIntensity: 0.6 });
 else Object.assign(mats.cardGlass, { color: new THREE.Color(0x1a2c52), opacity: 0.7 });
 const cards = buildCards(lab.lab, mats, cfg.packages);
@@ -384,10 +397,42 @@ let cardsShown = 1;
 
 // 1 - la V nello spazio
 // prepara in anticipo materiali e texture del laboratorio: così, quando compare durante il tunnel, non c'è nessuno scatto
+// Importante: la scena si disegna dentro il buffer degli effetti (bagliore, vetro), non direttamente sullo schermo,
+// e three.js usa per quel buffer una variante diversa di ogni shader. Si preparano quindi proprio quelle varianti.
+function warmCompile() {
+  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
+  try { if (renderer.compileAsync) renderer.compileAsync(scene, cam).catch(() => {}); else renderer.compile(scene, cam); } finally { renderer.setRenderTarget(rt); }
+}
+// coda di preparazione: le texture salgono sulla scheda grafica una per fotogramma, invece che tutte insieme (un blocco visibile)
+const warmQ = [], warmSeen = new Set(), TEXK = ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
+function queueTextures(root) {
+  root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of TEXK) { const t = m && m[k]; if (t && t.image && !warmSeen.has(t) && (t.image.complete !== false) && (t.image.width || t.image.videoWidth)) { warmSeen.add(t); warmQ.push(t); } } });
+}
+texArrived = (tex, cb) => warmQ.unshift({ up: () => { tex.needsUpdate = true; try { renderer.initTexture(tex); } catch (e) { /* si caricherà al primo uso */ } if (cb) cb(tex); } });
+function warmStep() { // al massimo ~4 ms per fotogramma, almeno un pezzo: sui dispositivi veloci la coda si svuota prima
+  const t0 = performance.now();
+  do { const x = warmQ.shift(); if (!x) return;
+    if (typeof x === 'function') { try { x(); } catch (e) { console.error(e); } return; } // un modello che compare: basta per questo fotogramma
+    if (x.up) { try { x.up(); } catch (e) { console.error(e); } continue; }
+    try { renderer.initTexture(x); } catch (e) { /* solo un'ottimizzazione */ }
+  } while (performance.now() - t0 < 4);
+}
+// modelli 3D appena scaricati: prima si preparano shader e texture, poi compaiono (così l'arrivo al laboratorio non scatta)
+function ready(root, done, instanced = false) {
+  try {
+    const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
+    try { const tmp = new THREE.Group();
+      if (instanced) root.traverse((o) => { if (o.isMesh) { const im = new THREE.InstancedMesh(o.geometry, o.material, 1); im.castShadow = im.receiveShadow = true; tmp.add(im); } }); // le copie multiple usano una variante a parte
+      const all = new THREE.Group(); all.children.push(root, tmp); // solo un contenitore per la preparazione: non sposta il modello
+      if (renderer.compileAsync) renderer.compileAsync(all, cam, scene).catch(() => {}); else renderer.compile(all, cam, scene);
+    } finally { renderer.setRenderTarget(rt); }
+    queueTextures(root);
+  } catch (e) { /* solo un'ottimizzazione */ }
+  warmQ.push(done);
+}
 function prewarm() {
   const was = lab.lab.visible; lab.lab.visible = true;
-  try { renderer.compile(scene, cam); const seen = new Set();
-    scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'emissiveMap']) { const t = m && m[k]; if (t && t.image && !seen.has(t) && (t.image.complete !== false) && (t.image.width || t.image.videoWidth)) { seen.add(t); renderer.initTexture(t); } } }); } catch (e) { /* solo un'ottimizzazione */ }
+  try { warmCompile(); queueTextures(scene); } catch (e) { /* solo un'ottimizzazione */ }
   lab.lab.visible = was;
 }
 function intro() {
@@ -894,7 +939,7 @@ explorer = makeExplorer({ cam, canvas, floorY: LAB.y + 0.31, center: LAB, radius
   sync(); }
 const tmpC = new THREE.Color();
 let firstFrame = false, fastCount = 0;
-let last = performance.now() / 1000, frames = 0, fpsT = last, slowCount = 0;
+let last = performance.now() / 1000, frames = 0, fpsT = last, slowCount = 0, frameT0 = last; const frameDts = [];
 function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now;
   cam.position.sub(par.off);
@@ -935,6 +980,7 @@ function frame() {
     const v = rooms.stations[curRoom].g.localToWorld(new THREE.Vector3(0, 0.5, 0.5)).project(cam), el = $('#cfg'), hh = el.offsetHeight || 220;
     conf.anchor(((v.x + 1) / 2) * innerWidth, Math.min(((1 - v.y) / 2) * innerHeight + 6, innerHeight - hh - 12));
   }
+  warmStep();
   people.tick(dt, lab.lab.visible);
   rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); // il cielo è infinitamente lontano dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0);
   if (ui.tag._w) placeTag();
@@ -951,17 +997,21 @@ function frame() {
   // qualità adattiva: se il dispositivo fatica, si riduce la risoluzione
   if (!firstFrame) { firstFrame = true; $('#loading').style.opacity = 0; setTimeout(() => ($('#loading').hidden = true), 800); }
   // qualità adattiva: se il computer fatica si abbassa la risoluzione, poi si spegne il bagliore
-  frames++; if (now - fpsT > 1.2) { const fps = frames / (now - fpsT); frames = 0; fpsT = now;
+  frames++; frameDts.push(now - frameT0); frameT0 = now;
+  if (now - fpsT > 1.2) { // velocità misurata sul fotogramma "tipico" (mediana): un singolo intoppo non deve far credere che il dispositivo sia lento
+    frameDts.sort((a, b) => a - b); const fps = 1 / Math.max(1e-3, frameDts[frameDts.length >> 1] || 0.016); frames = 0; fpsT = now; frameDts.length = 0;
     // se il dispositivo fatica: prima si spegne il bagliore, poi si abbassa la risoluzione ma mai sotto quella nativa (sotto i testi diventano illeggibili)
     const dprFloor = Math.min(1, devicePixelRatio || 1);
+    if (fps >= 30) slowCount = 0; // il bagliore si spegne solo se la lentezza dura due misure di fila
     if (fps < 30 && bloom.enabled && ++slowCount > 1) { bloom.enabled = false; slowCount = 0; }
     else if (fps < 30 && dpr > dprFloor) { dpr = Math.max(dprFloor, dpr * 0.85); renderer.setPixelRatio(dpr); resize(); fastCount = 0; }
-    else if (fps > 56 && dpr < dprTarget - 0.01 && ++fastCount > 2) { dpr = Math.min(dprTarget, dpr * 1.12); renderer.setPixelRatio(dpr); resize(); fastCount = 0; } } // se c'è margine, la nitidezza risale
+    else if (fps > 56 && dpr < dprTarget - 0.01 && !rig.move && ++fastCount > 2) { // la nitidezza risale solo a camera ferma: il ridimensionamento non cade mai in mezzo a un movimento
+      dpr = Math.min(dprTarget, dpr * 1.12); renderer.setPixelRatio(dpr); resize(); fastCount = 0; } } // se c'è margine, la nitidezza risale
   requestAnimationFrame(frame);
 }
 
 await document.fonts?.ready;
-renderer.compile(scene, cam);
+warmCompile();
 const paidReturn = await returnFromStripe();
 if (!live && new URLSearchParams(location.search).get('scena') === 'lancio') { V.visible = tunnel.visible = false; setMoon(1); renderer.setClearColor(0x1b2a47); store.ctx.dept = 'business'; launch({ demoPreview: true }); }
 if (!paidReturn && store.state === 'INITIAL') intro();
