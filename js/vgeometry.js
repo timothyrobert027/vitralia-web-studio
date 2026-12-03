@@ -167,21 +167,30 @@ export function buildTunnel(curve, { count = 60, edgeR = 0.13, from = 0.0, to = 
   }
   const idx = []; for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + cols; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); wg.setAttribute('aS', new THREE.BufferAttribute(aS, 1)); wg.setAttribute('aP', new THREE.BufferAttribute(aP, 1)); wg.setAttribute('aX', new THREE.BufferAttribute(aX, 1)); wg.setIndex(idx); wg.computeVertexNormals();
-  const uniforms = { time: { value: 0 }, total: { value: total }, c1: { value: logoGradient(0).multiplyScalar(1.6) }, c2: { value: logoGradient(1).multiplyScalar(1.6) }, glow: { value: 1 } };
-  const walls = new THREE.Mesh(wg, new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+  const uniforms = { time: { value: 0 }, total: { value: total }, c1: { value: logoGradient(0).multiplyScalar(1.6) }, c2: { value: logoGradient(1).multiplyScalar(1.6) }, glow: { value: 1 }, alpha: { value: 1 } };
+  // pareti piene: un tunnel vero, nero come un buco nero, con vene di energia che scendono a spirale verso il fondo.
+  // Sono opache: da dentro non si vede né lo spazio fuori né l'uscita. La sezione resta quella della V.
+  const walls = new THREE.Mesh(wg, new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: true, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: 'attribute float aS;attribute float aP;attribute float aX;varying float vS;varying float vP;varying float vX;varying vec3 vN;varying vec3 vV;void main(){vS=aS;vP=aP;vX=aX;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}',
-    fragmentShader: `uniform float time;uniform float total;uniform vec3 c1;uniform vec3 c2;uniform float glow;varying float vS;varying float vP;varying float vX;varying vec3 vN;varying vec3 vV;
+    fragmentShader: `uniform float time;uniform float total;uniform vec3 c1;uniform vec3 c2;uniform float glow;uniform float alpha;varying float vS;varying float vP;varying float vX;varying vec3 vN;varying vec3 vV;
+      float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       void main(){
-        float d=length(vV); vec3 v=vV/d;
-        float fres=pow(1.-abs(dot(normalize(vN),v)),2.2);                 // il vetro si accende di taglio
-        float lanes=pow(abs(sin(vP*3.14159*32.)),60.);                   // corsie di luce lungo le pareti
-        float ring=pow(.5+.5*sin(vS*.16+time*11.),40.);                    // anelli che corrono verso la camera
-        float flow=pow(.5+.5*sin(vS*.045+vP*40.+time*3.),8.)*.35;          // riflessi che scorrono
-        float ends=smoothstep(0.,40.,vS)*(1.-smoothstep(total*.72,total,vS));
-        float depth=smoothstep(320.,30.,d)*smoothstep(3.,14.,d);          // il fondo sfuma nel buio, nulla troppo vicino all'obiettivo
+        float d=length(vV); vec3 v=vV/d; float ang=vP*6.2831853;
+        float fres=pow(1.-abs(dot(normalize(vN),v)),2.2);                  // la parete si accende di taglio
+        float sw=.5+.5*sin(ang*3.+vS*.045-time*2.6);                        // vene larghe che scendono a spirale
+        float sw2=.5+.5*sin(ang*5.-vS*.09-time*4.3+sin(vS*.02+time)*1.5);
+        float veins=pow(sw*sw2,3.2);
+        float fine=pow(.5+.5*sin(ang*17.+vS*.3-time*9.),14.);              // filamenti sottili, più veloci
+        float sparks=step(.988,h(vec2(floor(vP*110.),floor(vS*.35-time*26.)))); // scintille che ti passano accanto
+        float ring=pow(.5+.5*sin(vS*.16+time*11.),40.);                     // onde che corrono verso di te
+        float lanes=pow(abs(sin(vP*3.14159*32.)),60.);
+        float ends=smoothstep(0.,5.,vS)*(1.-smoothstep(total*.9,total,vS)); // si apre solo all'imbocco e proprio all'uscita
+        float near=smoothstep(.15,.9,d);                                    // nulla troppo vicino all'obiettivo
+        float depth=smoothstep(150.,10.,d);                                 // verso il fondo tutto si spegne nel nero
         vec3 col=mix(c1,c2,vX);
-        float a=(.022+.14*fres+lanes*.16+ring*.28+flow*.08)*ends*depth*glow;
-        gl_FragColor=vec4(col*(1.+ring*.8),a);
+        col=mix(col,vec3(.8,.38,1.7),.45*(.5+.5*sin(vS*.021-time*1.4+ang))); // onde viola: l'energia di un altro spazio
+        vec3 e=col*(veins*.5+fine*.16+ring*.5+lanes*.04+fres*.06)+vec3(1.)*sparks*.7;
+        gl_FragColor=vec4(vec3(.003,.005,.016)+e*depth*glow*.72,ends*near*alpha);
       }` }));
   walls.renderOrder = 3;
 
@@ -201,6 +210,6 @@ export function buildTunnel(curve, { count = 60, edgeR = 0.13, from = 0.0, to = 
   const g = new THREE.Group(); g.add(walls, glass, edges, streaks); g.name = 'VTunnel';
   g.userData.uniforms = uniforms;
   edges.material.transparent = true;
-  g.userData.setAlpha = (a) => { edges.material.opacity = a; glass.material.opacity = 0.05 * a; streaks.material.opacity = 0.85 * a; uniforms.fade = a; g.visible = a > 0.001; };
+  g.userData.setAlpha = (a) => { edges.material.opacity = 0.32 * a; glass.material.opacity = 0.03 * a; streaks.material.opacity = 0.85 * a; uniforms.fade = a; uniforms.alpha.value = a; g.visible = a > 0.001; }; // le cornici restano come cuciture della parete, non come unico segno del tunnel
   return g;
 }

@@ -6,8 +6,8 @@
 // Si può forzare con ?q=ultra|high|medium|low (utile per prove e presentazioni).
 export const TIERS = {
   ultra: { tier: 'ultra', glass: true, shadows: 4096, bloom: true, msaa: 4, pxBudget: 8.3e6, dprMax: 2, tex: 'hd', light: false },
-  high: { tier: 'high', glass: true, shadows: 2048, bloom: true, msaa: 4, pxBudget: 4.2e6, dprMax: 2, tex: 'base', light: false },
-  medium: { tier: 'medium', glass: false, shadows: 0, bloom: true, msaa: 0, pxBudget: 3.4e6, dprMax: 2, tex: 'base', light: true },
+  high: { tier: 'high', glass: true, shadows: 2048, bloom: true, msaa: 4, pxBudget: 4.6e6, dprMax: 2.5, tex: 'base', light: false },
+  medium: { tier: 'medium', glass: false, shadows: 0, bloom: true, msaa: 0, pxBudget: 2.5e6, dprMax: 2.5, tex: 'base', light: true }, // sui telefoni recenti si disegna alla risoluzione piena dello schermo: testi e bordi nitidi (se il telefono fatica, la risoluzione scende da sola)
   low: { tier: 'low', glass: false, shadows: 0, bloom: false, msaa: 0, pxBudget: 1.2e6, dprMax: 1, tex: 'm', light: true },
 };
 

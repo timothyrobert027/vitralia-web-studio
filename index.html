@@ -9,20 +9,34 @@
 <meta property="og:description" content="Stay ahead. Build beyond.">
 <meta property="og:image" content="assets/og.jpg">
 <meta name="theme-color" content="#04070f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vitralia Web Studio">
+<meta property="og:locale" content="it_CH"><meta property="og:locale:alternate" content="fr_CH"><meta property="og:locale:alternate" content="de_CH"><meta property="og:locale:alternate" content="es_ES">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Vitralia Web Studio"><meta name="twitter:description" content="Stay ahead. Build beyond."><meta name="twitter:image" content="assets/og.jpg">
+<link rel="alternate" hreflang="it" href="?lang=it"><link rel="alternate" hreflang="fr" href="?lang=fr"><link rel="alternate" hreflang="de" href="?lang=de"><link rel="alternate" hreflang="es" href="?lang=es"><link rel="alternate" hreflang="x-default" href="./">
+<link rel="preload" href="js/app.bundle.js?v=12012200" as="script">
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=12012200">
 </head>
 <body>
+<!-- lente per il Liquid Glass: sposta lo sfondo vicino ai bordi come fa il vetro spesso (usata solo dove il browser lo consente) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-lens" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="3" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <canvas id="gl" aria-label="Il mondo di Vitralia in 3D: la V, il tunnel, il laboratorio sulla Luna"></canvas>
 
 <header class="bar">
   <span class="brand" aria-label="Vitralia Web Studio"><svg viewBox="0 0 1700 1900" width="18" height="20" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#2f6bff"/><stop offset=".5" stop-color="#2392d2"/><stop offset="1" stop-color="#17b8a6"/></linearGradient></defs><path d="M65 278H497L845 1180L1193 278H1625L1029 1822H662Z" fill="none" stroke="url(#lg)" stroke-width="120" stroke-linejoin="miter"/></svg>VITRALIA</span>
-  <div class="tools"><div class="langs" role="group" aria-label="Lingua / Langue / Sprache / Idioma"><button type="button" data-lang="it">IT</button><button type="button" data-lang="fr">FR</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="es">ES</button></div><button class="lnk" id="sound" type="button" aria-pressed="false" data-i18n="audio">Audio</button><button class="lnk" id="skip" type="button" data-i18n="skip">Salta</button></div>
+  <div class="tools"><div class="langs" role="group" aria-label="Lingua / Langue / Sprache / Idioma"><button type="button" data-lang="it">IT</button><button type="button" data-lang="fr">FR</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="es">ES</button></div><button class="lnk" id="prices" type="button" aria-haspopup="dialog" data-i18n="prices">Prezzi</button><button class="lnk" id="sound" type="button" aria-pressed="false" data-i18n="audio">Audio</button><button class="lnk" id="skip" type="button" data-i18n="skip">Salta</button></div>
 </header>
 
 <h1 id="say" aria-live="polite"></h1>
+<p id="hero" aria-hidden="true">VITRALIA<small>WEB STUDIO</small></p>
+<p id="lead"></p>
+<button id="pitch" type="button"></button>
+<button id="direct" type="button"></button>
+<button class="pill" id="explore" type="button" hidden></button>
+<p id="xhint" aria-live="polite"></p>
 <div id="tag" aria-hidden="true"><b></b><span></span></div>
 
 <nav id="dock" aria-label="Scelte"></nav>
@@ -75,6 +89,22 @@
   <p class="small" id="payFine"></p>
 </div></div>
 
+<div class="ov" id="priceOv" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="priceT">
+  <h2 id="priceT" data-i18n="pricesTitle">Pacchetti e prezzi</h2>
+  <ul class="plist" id="priceList"></ul>
+  <p class="small" id="priceNote"></p>
+  <button class="btn" id="priceGo" type="button"><span data-i18n="pricesGo">Configura il tuo sito</span></button>
+  <button class="lnk" id="priceClose" type="button" data-i18n="close">Chiudi</button>
+</div></div>
+
+<div class="ov" id="giftOv" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="giftT">
+  <h2 id="giftT" data-i18n="giftTitle">Hai trovato un regalo!</h2>
+  <p data-i18n="giftText">Chi esplora viene premiato. Questo è il tuo codice:</p>
+  <div class="amt code" id="giftCode"></div>
+  <p class="small" data-i18n="giftDemo">Codice di prova.</p>
+  <button class="btn" id="giftClose" type="button"><span data-i18n="close">Chiudi</span></button>
+</div></div>
+
 <section id="final" aria-live="polite" hidden>
   <p class="orbit-title">IL TUO SITO<br>È IN <span class="hl">ORBITA.</span></p>
   <svg class="orbit-v" viewBox="0 0 1700 1900" width="46" height="52" aria-hidden="true"><path d="M65 278H497L845 1180L1193 278H1625L1029 1822H662Z" fill="url(#lg)"/></svg>
@@ -84,11 +114,21 @@
   <button class="lnk" id="again" type="button" data-i18n="again">Ricomincia il viaggio</button>
 </section>
 
+<!-- contenuto leggibile dai motori di ricerca e dai lettori di schermo: l'esperienza vera è nel 3D qui sopra -->
+<section class="sr-only" aria-label="Vitralia Web Studio in breve">
+  <h2>Vitralia Web Studio: siti web per attività locali in Svizzera</h2>
+  <p>Entra nella V, visita The Website Lab sulla Luna, scegli le funzionalità del tuo sito e fallo decollare. Online in 14 giorni dalla ricezione di testi e foto. Siti in italiano, francese, tedesco e spagnolo.</p>
+  <h3>Pacchetti</h3>
+  <ul><li>Start: Sito con una lingua a scelta, CHF 890 (acconto CHF 190)</li><li>Business: Per aziende che vogliono crescere, CHF 1290 (acconto CHF 290)</li><li>Premium: Lingue illimitate, da CHF 2490 (acconto CHF 490)</li></ul>
+  <h3>Funzionalità</h3>
+  <p>Sito vetrina, Modulo contatti, Mappa e indicazioni, Pulsante WhatsApp, Blog / novità, Prenotazioni online, SEO locale, Galleria / portfolio, Più lingue, Shop online, Pagamenti online, Area clienti, Integrazione gestionali, Funzioni su misura, App / web app.</p>
+</section>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfessionalService", "name": "Vitralia Web Studio", "description": "Studio svizzero che crea siti web per attività locali: sito vetrina, visibilità su Google, prenotazioni, shop online e funzioni su misura.", "areaServed": "CH", "availableLanguage": ["it", "fr", "de", "es"], "slogan": "Stay ahead. Build beyond.", "makesOffer": [{"@type": "Offer", "name": "Start", "description": "Sito con una lingua a scelta", "price": 890, "priceCurrency": "CHF"}, {"@type": "Offer", "name": "Business", "description": "Per aziende che vogliono crescere", "price": 1290, "priceCurrency": "CHF"}, {"@type": "Offer", "name": "Premium", "description": "Lingue illimitate", "price": 2490, "priceCurrency": "CHF"}]}</script>
 <div id="nogl" hidden>
   <img src="assets/references/storyboard-8-scene.png" alt="Lo storyboard dell'esperienza Vitralia">
   <p data-i18n="noGl">Il tuo dispositivo non supporta la grafica 3D necessaria per l'esperienza completa.</p>
 </div>
-<div id="loading"><span></span></div>
+<div id="loading"><div class="ld-box"><svg class="ld-v" viewBox="0 0 1700 1900" width="54" height="60" aria-hidden="true"><path d="M65 278H497L845 1180L1193 278H1625L1029 1822H662Z" fill="none" stroke="url(#lg)" stroke-width="70" stroke-linejoin="miter" pathLength="100"/></svg><b>VITRALIA</b><small>WEB STUDIO</small><span></span></div></div>
 
 <div id="err" role="alert" hidden></div>
 <script>
@@ -98,6 +138,17 @@ window.addEventListener('error', function (ev) { window.__vitraliaError('Errore:
 window.addEventListener('unhandledrejection', function (ev) { window.__vitraliaError('Errore: ' + ((ev.reason && ev.reason.message) || ev.reason)); });
 </script>
 <!-- versione compilata (npm run build) compatibile anche con browser meno recenti; i sorgenti sono in js/ -->
-<script src="js/app.bundle.js" defer></script>
+<script>
+// Liquid Glass: il riflesso sul vetro segue il dito o il mouse; la rifrazione SVG si accende solo nei browser basati su Chromium
+(function () {
+  var SEL = '.cfg-main,#pass,.sheet,#dock,.langs,.pill,.chip,.btn,.fld input,.fld textarea,.feat,.dep-hero,.tools .lnk';
+  var ua = navigator.userAgent; if (/Chrome\//.test(ua) && !/Mobile|Android/.test(ua)) document.documentElement.classList.add('lg-refract');
+  var raf = 0, ev = null;
+  function apply() { raf = 0; if (!ev || !ev.target || !ev.target.closest) return; var el = ev.target.closest(SEL);
+    while (el) { var r = el.getBoundingClientRect(); if (r.width) { el.style.setProperty('--mx', ((ev.clientX - r.left) / r.width * 100).toFixed(1) + '%'); el.style.setProperty('--my', ((ev.clientY - r.top) / r.height * 100).toFixed(1) + '%'); } el = el.parentElement && el.parentElement.closest(SEL); } }
+  window.addEventListener('pointermove', function (e) { ev = e; if (!raf) raf = requestAnimationFrame(apply); }, { passive: true });
+})();
+</script>
+<script src="js/app.bundle.js?v=12012200" defer></script>
 </body>
 </html>

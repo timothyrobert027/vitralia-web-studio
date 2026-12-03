@@ -21,7 +21,7 @@ export class CameraRig {
   // percorso lungo una curva data (il viaggio iniziale), con lo sguardo che guarda avanti lungo la curva
   path(curve, { dur, lookAhead = 0.035, endPose, blendFrom = 0.82, speed = (x) => x, onDone, onProgress } = {}) {
     if (this.reduce) dur *= 0.6;
-    this.move = { pathCurve: curve, dur, lookAhead, endPose, blendFrom, speed, t0: performance.now() / 1000, onDone, onProgress, from: { fov: this.cam.fov } };
+    this.move = { pathCurve: curve, dur, lookAhead, endPose, blendFrom, speed, t0: performance.now() / 1000, onDone, onProgress, from: { fov: this.cam.fov, p: this.cam.position.clone(), t: this.look.clone() } };
   }
   update(now) {
     const m = this.move;
@@ -30,7 +30,8 @@ export class CameraRig {
       if (m.pathCurve) {
         const u = m.speed(k), p = m.pathCurve.getPointAt(u), ahead = m.pathCurve.getPointAt(Math.min(1, u + m.lookAhead));
         if (u + m.lookAhead > 1) ahead.add(m.pathCurve.getTangentAt(1).multiplyScalar((u + m.lookAhead - 1) * m.pathCurve.getLength()));
-        this.cam.position.copy(p);
+        // si parte da dove la camera si trova davvero (anche se l'avvicinamento alla V non era finito): nessun salto, nessuna pausa
+        const s0 = easeSoft(Math.min(1, (now - m.t0) / 1.1)); this.cam.position.copy(m.from.p).lerp(p, s0); ahead.lerp(m.from.t, 1 - s0);
         const b = m.endPose ? easeSoft(Math.max(0, (u - m.blendFrom) / (1 - m.blendFrom))) : 0;
         this.look.copy(ahead).lerp(m.endPose ? m.endPose.t : ahead, b);
         if (m.endPose) { this.cam.fov = m.from.fov + (m.endPose.fov - m.from.fov) * b; this.cam.updateProjectionMatrix(); }

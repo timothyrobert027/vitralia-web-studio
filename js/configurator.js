@@ -3,6 +3,7 @@
 // Tutto fluttua nel laboratorio: la domanda iniziale è una lastra di vetro sospesa nell'atrio,
 // nelle sale si toccano i pezzi sulla postazione 3D e sotto fluttua solo una piccola guida.
 import { t, tr, lang } from './i18n.js';
+import { liquidMove } from './liquid.js';
 const RANK = { start: 0, business: 1, premium: 2, custom: 3 };
 const KEYS = ['start', 'business', 'premium', 'custom'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -133,7 +134,10 @@ export function configurator(opts) {
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.sector) { st.sector = b.dataset.sector; render(); return; }
+    if (b.dataset.sector) { st.sector = b.dataset.sector; // si aggiorna solo ciò che cambia: ridisegnare tutto farebbe sparire il vetro per un istante
+      const host = b.parentElement, prev = host.querySelector('.chip.on'); if (prev === b) return; if (prev) prev.classList.remove('on');
+      liquidMove(host, prev, b, () => { for (const c of root.querySelectorAll('.chip[data-sector]')) c.classList.toggle('on', c.dataset.sector === st.sector && !c.classList.contains('lg-ghost')); }); // la goccia di vetro viaggia dalla scelta precedente alla nuova
+      const go = root.querySelector('.cfg-acts [data-room="0"]'); if (go) go.disabled = false; return; }
     if (b.dataset.f) { toggle(b.dataset.f); return; }
     if (b.dataset.room !== undefined) { go('room', +b.dataset.room); return; }
     if (b.dataset.final !== undefined) { go('final'); return; }

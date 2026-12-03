@@ -8,3 +8,12 @@
   for = "/data/*"
   [headers.values]
     Cache-Control = "no-store"
+# la pagina si ricontrolla sempre: così chi torna vede subito l'ultima versione (i file portano il numero di versione nell'indirizzo)
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"

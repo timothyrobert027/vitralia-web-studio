@@ -9,12 +9,17 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 import { RoundedBoxGeometry } from './vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { PALETTE, C } from './palette.js';
 import { buildV, buildTunnel } from './vgeometry.js';
-import { LAB, EARTH, SUN_DIR, R_LAB, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, upgradeTexturesHD } from './world.js';
+import { LAB, EARTH, SUN_DIR, R_LAB, ROCKET_AT, DEPTS, canvasTex, siteScreen, makeEnvironment, makeMaterials, buildSpace, buildMoon, buildLab, buildCards, buildRocket, setTextureQuality, upgradeTexturesHD } from './world.js';
 import { detectQuality } from './quality.js';
 import { t, tr, lang, locale, LANGS } from './i18n.js';
 import { CameraRig } from './camera.js';
 import { Sound } from './audio.js';
 import { seatPeople } from './people.js';
+import { loadModels } from './models.js';
+import { liquidMove, liquidPress } from './liquid.js';
+import { buildPortal, buildBase } from './extras.js';
+import { GlassPass, glassPanes } from './glasspass.js';
+import { makeExplorer, makeGift } from './explore.js';
 import { configurator } from './configurator.js';
 import { buildRooms, ROOMS, ROOM_ORDER } from './rooms.js';
 
@@ -31,7 +36,10 @@ const L = (x, y, z) => new THREE.Vector3(x, y, z).add(LAB);           // coordin
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // versione leggera: richiesta con ?lite, oppure ricordata se questo computer non ha retto gli effetti pesanti
 const store_ = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-const lite = new URLSearchParams(location.search).has('lite') || store_.get('vitralia-lite') === '1';
+// La versione leggera vale solo per la versione del sito in cui il problema è capitato: a ogni aggiornamento si riprova con la grafica piena.
+const BUILD = (document.querySelector('script[src*="app.bundle"]')?.src.match(/[?&]v=([^&]+)/) || [])[1] || 'dev';
+const lite = store_.get('vitralia-lite') === BUILD;
+if (new URLSearchParams(location.search).has('lite')) { try { const u = new URL(location.href); u.searchParams.delete('lite'); history.replaceState(null, '', u); } catch (e) { /* resta l'indirizzo com'è */ } }
 // livello di qualità: dipende dalla scheda grafica, dai processori e dalla memoria del dispositivo
 const Q = detectQuality({ coarse: matchMedia('(pointer: coarse)').matches, forced: lite ? 'low' : new URLSearchParams(location.search).get('q') });
 const mobile = Q.light; // materiali e geometrie leggeri (telefoni e computer meno potenti)
@@ -56,6 +64,7 @@ const FLOW = {
   LAUNCH: ['ORBIT'],
   ORBIT: [],
 };
+liquidPress();
 const store = {
   state: 'INITIAL', ctx: { dept: null, slot: null, paid: false, demoPreview: false }, subs: [],
   go(next, patch = {}) {
@@ -73,7 +82,10 @@ document.documentElement.lang = lang;
 for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
 for (const b of document.querySelectorAll('.langs [data-lang]')) {
   b.setAttribute('aria-pressed', b.dataset.lang === lang);
-  b.addEventListener('click', () => { if (b.dataset.lang === lang) return; try { localStorage.setItem('vitralia-lang', b.dataset.lang); } catch (e) {} const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lang); location.href = u.toString(); });
+  if (b.dataset.lang === lang) b.addEventListener('click', () => b.parentElement.classList.toggle('open')); // in copertina il selettore è chiuso: un tocco lo apre
+  b.addEventListener('click', () => { if (b.dataset.lang === lang) return; try { localStorage.setItem('vitralia-lang', b.dataset.lang); } catch (e) {} const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lang);
+    const host = b.parentElement, prev = host.querySelector('[aria-pressed="true"]'); if (prev) prev.setAttribute('aria-pressed', 'false');
+    liquidMove(host, prev, b, () => { b.setAttribute('aria-pressed', 'true'); setTimeout(() => { location.href = u.toString(); }, 140); }); }); // la goccia arriva sulla nuova lingua, poi la pagina cambia
 }
 const ROOMS_VISIBLE = new Set(['INITIAL', 'INTRO', 'PORTAL', 'LAB_EXTERIOR', 'FEATURE_SELECTION', 'PREVIEW_FLIGHT']);
  // utile per i test
@@ -107,21 +119,23 @@ const dprFor = () => Math.min(devicePixelRatio || 1, Q.dprMax, Math.max(1, Math.
 let dpr = dprFor(), dprTarget = dpr;
 renderer.setPixelRatio(dpr);
 renderer.setSize(innerWidth, innerHeight, false);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = Q.shadows > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); goLite('La grafica 3D si è interrotta.'); });
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); goLite('La grafica 3D si è interrotta.', 'contesto perso (memoria?) in ' + store.state); });
 // se un effetto non si compila su questa scheda grafica, si riparte nella versione leggera (una sola volta)
-function goLite(why) {
+function goLite(why, detail) {
   if (lite) { window.__vitraliaError?.(why); return; }
-  store_.set('vitralia-lite', '1'); window.__vitraliaError?.(why + ' Carico la versione leggera…');
-  setTimeout(() => location.replace(location.pathname + '?lite'), 1600);
+  store_.set('vitralia-lite', BUILD); store_.set('vitralia-lite-why', `${BUILD} · ${Q.tier} · ${detail || why}`.slice(0, 400)); window.__vitraliaError?.(why + ' Carico la versione leggera…');
+  setTimeout(() => location.reload(), 1600);
 }
-renderer.debug.onShaderError = () => goLite('Questo computer non supporta alcuni effetti grafici.');
+renderer.debug.onShaderError = (gl, prog, vs, fs) => { let d = 'shader'; try { d = 'shader: ' + (gl.getShaderInfoLog(fs) || gl.getShaderInfoLog(vs) || gl.getProgramInfoLog(prog) || '').replace(/\s+/g, ' '); } catch (e) { /* senza dettagli */ } goLite('Questo computer non supporta alcuni effetti grafici.', d); };
+// ?diag mostra perché, l'ultima volta, si è passati alla versione leggera (per l'assistenza)
+if (new URLSearchParams(location.search).has('diag')) { const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;margin:0;padding:10px;font:12px/1.4 monospace;white-space:pre-wrap;color:#fff;background:rgba(0,0,0,.8);border-radius:10px'; d.textContent = `build ${BUILD} · qualità ${Q.tier} (${Q.why}) · leggera: ${lite ? 'sì' : 'no'}\nultimo problema: ${store_.get('vitralia-lite-why') || 'nessuno'}`; document.body.append(d); }
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PALETTE.night);
-scene.environment = makeEnvironment(renderer);
+scene.environment = makeEnvironment(renderer, Q.light, (e) => { const old = scene.environment; scene.environment = e; old?.dispose(); });
 scene.fog = new THREE.FogExp2(PALETTE.night, 0.0009); // la superficie lunare sfuma nel buio verso l'orizzonte
 const cam = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.08, 12000);
 scene.add(cam);
@@ -130,7 +144,7 @@ const rig = new CameraRig(cam);
 const adj = (f) => { const a = innerWidth / innerHeight; if (a >= 1.2) return f; return Math.min(74, (2 * Math.atan((Math.tan(rad(f) / 2) * 1.45) / a) * 180) / Math.PI); };
 const P = (p, t, fov) => ({ p: p.clone ? p.clone() : new THREE.Vector3(...p), t: t.clone ? t.clone() : new THREE.Vector3(...t), fov: adj(fov) });
 
-let composer = null, bloom = null, lens = null;
+let composer = null, bloom = null, lens = null, glassPass = null, updateGlass = null;
 function makeComposer() {
   composer = new EffectComposer(renderer);
   if (Q.msaa && renderer.capabilities.isWebGL2) { composer.renderTarget1.samples = Q.msaa; composer.renderTarget2.samples = Q.msaa; } // bordi lisci anche con gli effetti
@@ -139,22 +153,51 @@ function makeComposer() {
   composer.addPass(bloom); bloom.enabled = Q.bloom;
   composer.addPass(new OutputPass());
   // finitura da obiettivo cinematografico: grana fine, vignettatura morbida, lieve separazione dei colori ai bordi (più forte in velocità)
-  lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, time: { value: 0 }, ca: { value: 0 }, vig: { value: 0.32 }, flash: { value: 0 }, grain: { value: mobile ? 0.025 : 0.035 } },
+  lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2(1 / 1000, 1 / 1000) }, aa: { value: Q.msaa ? 0 : 1 }, time: { value: 0 }, ca: { value: 0 }, vig: { value: 0.32 }, flash: { value: 0 }, warp: { value: 0 }, grain: { value: mobile ? 0.025 : 0.035 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D tDiffuse;uniform float time;uniform float ca;uniform float vig;uniform float flash;uniform float grain;varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 px;uniform float aa;uniform float time;uniform float ca;uniform float vig;uniform float flash;uniform float warp;uniform float grain;varying vec2 vUv;
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      float lm(vec3 c){return dot(c,vec3(.299,.587,.114));}
+      vec3 fxaa(vec2 uv){                                                    // bordi lisci dove non c'è l'antialiasing vero (telefoni): costa pochi campioni
+        vec3 m=texture2D(tDiffuse,uv).rgb;float lM=lm(m);
+        float lNW=lm(texture2D(tDiffuse,uv+vec2(-1.,-1.)*px).rgb),lNE=lm(texture2D(tDiffuse,uv+vec2(1.,-1.)*px).rgb),lSW=lm(texture2D(tDiffuse,uv+vec2(-1.,1.)*px).rgb),lSE=lm(texture2D(tDiffuse,uv+vec2(1.,1.)*px).rgb);
+        float mn=min(lM,min(min(lNW,lNE),min(lSW,lSE))),mx=max(lM,max(max(lNW,lNE),max(lSW,lSE)));
+        if(mx-mn<.035)return m;
+        vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE)));
+        float red=max((lNW+lNE+lSW+lSE)*.03125,.0078125);float rcp=1./(min(abs(dir.x),abs(dir.y))+red);
+        dir=clamp(dir*rcp,-8.,8.)*px;
+        vec3 a=.5*(texture2D(tDiffuse,uv+dir*(1./3.-.5)).rgb+texture2D(tDiffuse,uv+dir*(2./3.-.5)).rgb);
+        vec3 b=a*.5+.25*(texture2D(tDiffuse,uv-dir*.5).rgb+texture2D(tDiffuse,uv+dir*.5).rgb);
+        float lB=lm(b);return (lB<mn||lB>mx)?a:b;}
       void main(){vec2 d=vUv-.5;float r=length(d);vec2 o=d*ca*r;
-        vec3 c=vec3(texture2D(tDiffuse,vUv+o).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-o).b);
+        vec3 c;if(aa>.5&&ca<.0006)c=fxaa(vUv);else c=vec3(texture2D(tDiffuse,vUv+o).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-o).b);
+        if(warp>.002){                                                         // salto dimensionale nel tunnel: lo spazio si stira verso il centro
+          vec3 acc=vec3(0.);float ws=0.;
+          for(int i=0;i<7;i++){float f=float(i)/7.;float w=1.-f*.55;acc+=texture2D(tDiffuse,.5+d*(1.-warp*.26*f)).rgb*w;ws+=w;}
+          c=mix(c,acc/ws,min(1.,warp*1.15));
+          float ang=atan(d.y,d.x);float rays=pow(.5+.5*sin(ang*34.+sin(ang*7.+time*2.2)*3.),12.)*smoothstep(.1,.75,r); // raggi di luce che fuggono ai bordi
+          c+=warp*rays*vec3(.4,.55,1.)*.07;
+          float lum=dot(c,vec3(.3,.59,.11));
+          c=mix(c,c*vec3(.86,.8,1.28)+lum*vec3(.1,.0,.22)*(.5+.5*sin(time*1.7+r*6.)),warp*.65);                  // i colori virano verso il viola: un altro spazio
+        }
         c*=mix(1.,smoothstep(.95,.22,r),vig);
         c+=flash*vec3(.55,.85,1.)*(1.-smoothstep(0.,.75,r));                 // lampo quando si attraversa il vetro della V
+        { float lu=dot(c,vec3(.299,.587,.114));                                // finitura cinematografica: contrasto morbido, ombre fredde e luci calde
+          c=mix(c,c*c*(3.-2.*c),.3);
+          c+=.04*mix(vec3(-.3,.08,.5),vec3(.5,.2,-.4),smoothstep(.12,.78,lu));
+          c=mix(vec3(lu),c,1.1); }
         c+=(h(vUv*vec2(1731.,977.)+fract(time*7.3))-.5)*grain;
         gl_FragColor=vec4(c,1.);}` });
   composer.addPass(lens);
+  // Liquid Glass vero: i pannelli dell'interfaccia sono lastre di vetro che piegano la scena dietro di loro
+  if (Q.tier !== 'low' && !new URLSearchParams(location.search).has('noglass')) { glassPass = new GlassPass({ max: mobile ? 18 : 22, light: mobile || Q.tier === 'medium' }); composer.addPass(glassPass); updateGlass = glassPanes(glassPass, () => panes3d()); }
 }
 makeComposer();
 
 // ================= luci =================
-scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x0d1018, 0.22));
+scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x0d1018, 0.27));
+// luce della Terra: un chiarore azzurro dal lato del pianeta, senza ombre, che apre le zone in ombra (crateri, lato buio del laboratorio)
+{ const es = new THREE.DirectionalLight(0x7fa6ff, 0.38); es.position.copy(EARTH.c); es.target.position.copy(LAB); scene.add(es, es.target); }
 const sun = new THREE.DirectionalLight(0xdfe7ff, 1.6);
 sun.position.copy(LAB).addScaledVector(SUN_DIR, 120); sun.target.position.copy(LAB); scene.add(sun, sun.target);
 if (Q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadows, Q.shadows); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; }
@@ -165,11 +208,44 @@ const space = buildSpace(scene, mobile);
 const moon = buildMoon(scene, mats, mobile);
 const lab = buildLab(scene, mats, { slots }, mobile);
 const people = seatPeople(lab.seats); // persone 3D animate alle postazioni occupate
-store.on((st) => { if (st === 'LAB_EXTERIOR') people.load(); }); // si scaricano quando si arriva al laboratorio, non durante l'intro
+// Liquid Glass sui cartelli 3D delle sale: ogni lastra viene proiettata sullo schermo e passata al vetro vero
+let glass3d = null, overlayOn = false; // raccolte al primo fotogramma, quando le sale esistono già
+const _g = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _gn = new THREE.Vector3(), _gp = new THREE.Vector3();
+function panes3d() {
+  if (!glass3d) { glass3d = []; lab.lab.traverse((o) => { if (o.userData.glass) glass3d.push(o); }); }
+  const out = []; const here = lab.lab.visible && cam.position.distanceTo(LAB) <= R_LAB + 1;
+  for (const o of glass3d) { if (!here) break;
+    const G = o.userData.glass; let vis = true; for (let a = o.parent; a; a = a.parent) if (!a.visible) { vis = false; break; } if (!vis) continue;
+    o.getWorldPosition(_gp); _gn.set(0, 0, 1).transformDirection(o.matrixWorld); if (_gn.dot(_gp.clone().sub(cam.position).normalize()) > -0.86) continue; // solo quasi di fronte
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, ok = true;
+    for (let i = 0; i < 4; i++) { const v = _g[i].set((i % 2 ? 1 : -1) * G.w / 2, (i < 2 ? 1 : -1) * G.h / 2, 0).applyMatrix4(o.matrixWorld).project(cam); if (v.z > 1 || v.z < -1) { ok = false; break; }
+      const X = (v.x + 1) / 2 * innerWidth, Y = (1 - v.y) / 2 * innerHeight; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+    if (!ok) continue; const w = x1 - x0, h = y1 - y0; if (w < 46 || h < 22 || x1 < 0 || x0 > innerWidth || y1 < 0 || y0 > innerHeight) continue;
+    const k = G.on && G.on.visible ? G.on.material.opacity : 0, on = k > 0.5, mixT = (a, b) => a.map((v, i) => v + (b[i] - v) * k);
+    out.push({ o, kind: G.kind, area: w * h, x: x0 + w / 2, y: y0 + h / 2, hw: w / 2, hh: h / 2, radius: (G.r / G.h) * h, flat: true, frost: 0.0, glossy: on, depth: G.kind === 'slab' ? 0.55 : 0.8, shadow: 1,
+      tint: G.kind === 'slab' ? [0.03, 0.05, 0.12, 0.88] : mixT([0.09, 0.14, 0.27, 0.975], [0.33, 0.9, 0.83, 0.96]), k }); // l'opacità lavora sulla luce: per un fondo pieno serve un valore vicino a uno // vetro fumé: scuro quanto basta perché le scritte si leggano sempre, ma si intuisce ancora ciò che c'è dietro
+  }
+  // prima i cartelli, poi le tessere (stanno sopra); i più grandi vincono se sono troppi
+  out.sort((a, b) => (a.kind === b.kind ? b.area - a.area : a.kind === 'slab' ? -1 : 1));
+  const slabs = out.filter((e) => e.kind === 'slab').slice(0, 1), tiles = out.filter((e) => e.kind === 'tile').slice(0, 4), chosen = slabs.concat(tiles);
+  // chi è vetro vero in questo fotogramma lascia il suo fondo disegnato (un solo strato); gli altri lo riprendono
+  const set = new Set(chosen.map((e) => e.o));
+  for (const o of glass3d) { const is = set.has(o); if (o.userData.isPane === is) continue; o.userData.isPane = is; const G = o.userData.glass;
+    if (G.kind === 'slab') { o.visible = !is; if (o.userData.edge) o.userData.edge.visible = !is; if (o.userData.back) o.userData.back.visible = is; }
+    else { o.material.colorWrite = !is; G.on.material.colorWrite = !is; for (const l of o.userData.labels || []) l.visible = is; }
+    if (G.kind === 'slab') { if (o.userData.back) o.userData.back.visible = false; o.userData.title.visible = !is; o.userData.titleTop.visible = is; } }
+  // le etichette seguono l'accensione della tessera: bianca da spenta, scura da accesa
+  for (const e of chosen) if (e.kind === 'tile' && e.o.userData.labels) { e.o.userData.labels[0].material.opacity = 1 - e.k; e.o.userData.labels[1].material.opacity = e.k; }
+  overlayOn = chosen.length > 0;
+  return chosen;
+}
+let modelsAsked = false;
+store.on((st) => { if (st === 'LAB_EXTERIOR' || st === 'LAUNCH') { people.load(); if (!modelsAsked) { modelsAsked = true; loadModels({ rk, lounge: lab.lounge, canvasTex, base, R_LAB, mobile, lab }); } } }); // si scaricano quando si arriva al laboratorio, non durante l'intro
 if (!mobile) Object.assign(mats.cardGlass, { color: new THREE.Color(0xd8fff8), attenuationColor: new THREE.Color(0x3aa7b4), attenuationDistance: 1.4, thickness: 0.5, roughness: 0.22, emissive: new THREE.Color(0x0c3a44), emissiveIntensity: 0.6 });
 else Object.assign(mats.cardGlass, { color: new THREE.Color(0x1a2c52), opacity: 0.7 });
 const cards = buildCards(lab.lab, mats, cfg.packages);
 const rk = buildRocket(lab.lab, mats, mobile);
+const base = buildBase(lab.lab, mats, mobile, R_LAB, ROCKET_AT); // la base lunare attorno al laboratorio
 const rooms = buildRooms({ lab: lab.lab, mats, features: cfg.features || [], seats: lab.seats, mobile });
 store.on((st) => { const v = ROOMS_VISIBLE.has(st); for (const x of Object.values(rooms.stations)) x.g.visible = v; });
 
@@ -177,28 +253,49 @@ store.on((st) => { const v = ROOMS_VISIBLE.has(st); for (const x of Object.value
 const V_DEPTH = 20, ANCHOR_Y = -(1271 - 1150) / 154.4; // asse di convergenza degli strati (vgeometry.js)
 const V = buildV({ glass: mats.heroGlass, depth: V_DEPTH, tunnel: 0, edgeR: 0.05 });
 scene.add(V);
+buildPortal(V, mobile); // la V è un portale: cuore di energia, anelli che ruotano, particelle risucchiate
 // wordmark di vetro sotto la V
 const word = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.25), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(2048, 305, (c, w, h) => {
   c.textAlign = 'center';
-  const g = c.createLinearGradient(w * 0.18, 0, w * 0.82, 0); g.addColorStop(0, '#6f98ff'); g.addColorStop(0.5, '#7fc4ee'); g.addColorStop(1, '#5fe0cf');
-  c.font = '300 150px Montserrat, sans-serif'; c.letterSpacing = '62px';
+  const g = c.createLinearGradient(w * 0.18, 0, w * 0.82, 0); g.addColorStop(0, '#a9c6ff'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#a4f4e8');
+  c.font = '400 150px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.letterSpacing = '62px';
+  c.shadowColor = 'rgba(0,6,22,.95)'; c.shadowBlur = 46; c.fillStyle = 'rgba(0,6,22,.9)'; for (let i = 0; i < 3; i++) { c.fillText('VITRALIA', w / 2 + 31, 160); c.save(); c.font = '400 52px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.letterSpacing = '40px'; c.fillText('WEB STUDIO', w / 2 + 20, 265); c.restore(); }
   c.shadowColor = 'rgba(80,170,255,.55)'; c.shadowBlur = 30; c.fillStyle = g; c.fillText('VITRALIA', w / 2 + 31, 160);
   c.shadowBlur = 0; c.globalCompositeOperation = 'source-atop';
   const hl = c.createLinearGradient(0, 40, 0, 170); hl.addColorStop(0, 'rgba(255,255,255,.75)'); hl.addColorStop(0.45, 'rgba(255,255,255,0)'); c.fillStyle = hl; c.fillRect(0, 0, w, 175);
-  c.globalCompositeOperation = 'source-over'; c.font = '400 52px Montserrat, sans-serif'; c.letterSpacing = '40px'; c.fillStyle = 'rgba(225,236,255,.85)'; c.fillText('WEB STUDIO', w / 2 + 20, 265);
+  c.globalCompositeOperation = 'source-over'; c.font = '400 52px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.letterSpacing = '40px'; c.fillStyle = 'rgba(225,236,255,.85)'; c.fillText('WEB STUDIO', w / 2 + 20, 265);
 }) }));
-word.position.set(0, -5.55, 0.4); scene.add(word);
+word.position.set(0, -5.55, 0.4); scene.add(word); word.visible = false; // il nome ora sta in alto, nella pagina (leggibile su ogni schermo)
 
 // Il percorso: dal fronte della V, lungo l'asse di convergenza, dentro il centro scuro, giù nel tunnel fino sopra il laboratorio.
-const OVER = P(L(0, 30, 64), L(0, 3, -2), 44);
+const OVER = P(L(0, 8.6, 50), L(0, 6.4, 0), 42); // arrivo da film: camera bassa e vicina, il laboratorio riempie l'inquadratura e la Terra spunta dall'orizzonte
 const route = [[0, ANCHOR_Y, V_DEPTH], [0, ANCHOR_Y, 0], [0, ANCHOR_Y, -66], [0, -4, -140], [0, -30, -250], [0, -115, -400], [0, -240, -555], [0, -326, -690], [0, -360, -790], [OVER.p.x, OVER.p.y, OVER.p.z]].map((a) => new THREE.Vector3(...a));
 const journey = new THREE.CatmullRomCurve3(route, false, 'centripetal');
 const lift = new THREE.Vector3(0, -ANCHOR_Y, 0); // il tunnel ha l'origine delle cornici sopra l'asse, come gli strati della V
 const tunCurve = new THREE.CatmullRomCurve3(route.map((p) => p.clone().add(lift)), false, 'centripetal');
 const uAt = (test) => { for (let i = 0; i <= 2000; i++) { const u = i / 2000; if (test(journey.getPointAt(u))) return u; } return 1; };
 const uT0 = uAt((p) => p.z < -68), uT1 = uAt((p) => p.y < -318);
-const tunnel = buildTunnel(tunCurve, { count: Math.round((journey.getLength() * (uT1 - uT0)) / 9), from: uT0, to: uT1, edgeR: 0.07 });
+// il tunnel comincia subito dietro la faccia della V (prima partiva molto più in là: per un lungo tratto si attraversavano solo linee nel vuoto)
+const uW0 = uAt((p) => p.z < -1.2);
+const tunnel = buildTunnel(tunCurve, { count: Math.round((journey.getLength() * (uT1 - uW0)) / 9), from: uW0, to: uT1, edgeR: 0.07 });
 scene.add(tunnel);
+// orizzonte degli eventi: un disco nero con un anello di luce che ti precede nel tunnel e nasconde l'uscita fino all'ultimo;
+// più in là un velo nero copre tutto ciò che resta. All'arrivo si apre con un lampo.
+const horizon = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+  uniforms: { time: { value: 0 }, k: { value: 0 }, c1: { value: C.blue.clone().multiplyScalar(1.8) }, c2: { value: C.teal.clone().multiplyScalar(1.9) } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform float time;uniform float k;uniform vec3 c1;uniform vec3 c2;varying vec2 vUv;
+    void main(){vec2 q=vUv-.5;float r=length(q)*2.;float a=atan(q.y,q.x);
+      float core=1.-smoothstep(.5,.55,r);
+      float thin=exp(-pow((r-.585)/.02,2.));                                              // filo incandescente sul bordo
+      float disk=exp(-pow((r-.67)/.11,2.))*(.55+.45*sin(a*3.-time*3.4+r*9.))*(.7+.3*sin(a*7.+time*5.)); // disco di luce che ruota
+      vec3 col=mix(c1,c2,.5+.5*sin(a+time*.8))*disk*1.9+mix(vec3(1.),vec3(.8,.5,1.6),.35)*thin*1.5;
+      float al=max(core,clamp(disk+thin,0.,1.))*(1.-smoothstep(.9,1.,r));
+      gl_FragColor=vec4(col*(1.-core),al*k);}` }));
+horizon.scale.setScalar(5.2); horizon.renderOrder = 5; horizon.visible = false; scene.add(horizon);
+const veil = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x00030a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false }));
+veil.scale.setScalar(13); veil.renderOrder = 4; veil.visible = false; scene.add(veil);
+const JOURNEY_LEN = journey.getLength();
 
 // Carta d'imbarco: lastra di vetro vero agganciata alla camera, dietro al testo HTML.
 const passMat = mobile
@@ -263,15 +360,15 @@ $('#sound').addEventListener('click', (e) => { const on = sound.toggle(); e.curr
 
 // ================= scelta con il puntatore =================
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-let picks = [], hovered = null;
+let picks = [], hovered = null, explorer = null;
 function pickAt(e) {
   if (!picks.length || rig.busy) return null;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
   const hit = ray.intersectObjects(picks.map((p) => p.obj), false)[0];
   return hit ? picks.find((p) => p.obj === hit.object) : null;
 }
-canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const p = pickAt(e); if (p !== hovered) { hovered?.hover?.(false); hovered = p; p?.hover?.(true); } canvas.style.cursor = p && !p.disabled ? 'pointer' : ''; });
-canvas.addEventListener('click', (e) => { const p = pickAt(e); if (p && !p.disabled) p.on(); else if (store.state === 'INTRO') enter(); });
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || explorer?.active) return; const p = pickAt(e); if (p !== hovered) { hovered?.hover?.(false); hovered = p; p?.hover?.(true); } canvas.style.cursor = p && !p.disabled ? 'pointer' : ''; });
+canvas.addEventListener('click', (e) => { if (explorer?.active) return; const p = pickAt(e); if (p && !p.disabled) p.on(); else if (store.state === 'INTRO') enter(); });
 
 const tagAt = (world, title, sub) => { ui.tag.querySelector('b').textContent = title; ui.tag.querySelector('span').textContent = sub || ''; ui.tag._w = world; ui.tag.style.opacity = world ? 1 : 0; };
 function placeTag() {
@@ -286,22 +383,32 @@ const glow = { dept: null, card: null };
 let cardsShown = 1;
 
 // 1 - la V nello spazio
+// prepara in anticipo materiali e texture del laboratorio: così, quando compare durante il tunnel, non c'è nessuno scatto
+function prewarm() {
+  const was = lab.lab.visible; lab.lab.visible = true;
+  try { renderer.compile(scene, cam); const seen = new Set();
+    scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'emissiveMap']) { const t = m && m[k]; if (t && t.image && !seen.has(t) && (t.image.complete !== false) && (t.image.width || t.image.videoWidth)) { seen.add(t); renderer.initTexture(t); } } }); } catch (e) { /* solo un'ottimizzazione */ }
+  lab.lab.visible = was;
+}
 function intro() {
-  store.go('INTRO');
+  store.go('INTRO'); prewarm(); setTimeout(() => { if (store.state === 'INTRO') prewarm(); }, 1800); // una seconda passata quando le immagini sono arrivate
   rig.set(P([0, ANCHOR_Y + 1.2, 46], [0, 0.6, 0], 44));
   rig.fly(P([0, ANCHOR_Y, V_DEPTH], [0, 0.55, 0], 46), { dur: 6.5, ease: (x) => 1 - Math.pow(1 - x, 3) });
   tunnel.userData.setAlpha(0); V.userData.morph.value = 0; // davanti alla V si vede solo il logo, il tunnel non esiste ancora
   lab.lab.visible = false; // la Luna c'è sempre: è la nebbia della distanza a farla emergere dal buio mentre ci si avvicina
-  setTimeout(() => { if (store.state === 'INTRO') dock([{ html: t('enterV'), on: enter }]); }, reduce ? 300 : 2600);
+  setTimeout(() => { if (store.state !== 'INTRO') return; const seen = store_.get('vitralia-seen') === '1'; // chi è già stato qui trova la scorciatoia in evidenza
+    dock([{ html: t('enterV'), on: enter, cls: 'hot' }]); const d = $('#direct'); d.innerHTML = t('goDirect') + ' <span aria-hidden="true">›</span>'; d.classList.toggle('seen', seen); document.body.classList.add('intro-ui'); }, reduce ? 300 : 3600);
+  introT0 = performance.now() / 1000;
 }
 // 2 - portale e tunnel
 function enter() {
   if (store.state !== 'INTRO') return;
   dock(null); say(null); store.go('PORTAL'); sound.tunnel();
   rig.breath = 0;
+  if (Q.light && dpr > 1.7) { dpr = 1.7; renderer.setPixelRatio(dpr); resize(); } // sui telefoni il volo nel tunnel si disegna più leggero (è tutto movimento): niente blocchi; all'arrivo torna la nitidezza piena
   rig.path(journey, {
-    dur: reduce ? 7 : 10, lookAhead: 0.035, endPose: OVER, blendFrom: 0.8,
-    speed: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2), // lenta nella V, rapidissima nel tunnel, morbida all'arrivo
+    dur: reduce ? 3.4 : 3.8, lookAhead: 0.035, endPose: OVER, blendFrom: 0.8,
+    speed: (k) => window.__tu ?? (0.22 * k + 0.78 * (k * k * k * (k * (k * 6 - 15) + 10))), // parte subito in movimento, accelera nel tunnel, rallenta dolcemente all'arrivo
     onProgress: (u) => {
       const z = cam.position.z;
       V.userData.body.visible = z > 0.6;
@@ -314,14 +421,19 @@ function enter() {
       // la V si trasforma nel trapezio del tunnel mentre la camera si avvicina: la tacca si appiattisce, senza stacchi
       V.userData.morph.value = smooth((17 - z) / 15);
       // attraversando il vetro: un lampo morbido; poi il tunnel si accende davanti
-      lens.uniforms.flash.value = reduce ? 0 : 0.5 * Math.exp(-Math.pow((z - 0.3) / 2.2, 2));
-      tunnel.userData.setAlpha(u < uT1 + 0.08 ? smooth((1.5 - z) / 30) : 0);
+      lens.uniforms.flash.value = reduce ? 0 : 0.5 * Math.exp(-Math.pow((z - 0.3) / 2.2, 2)) + 0.85 * Math.exp(-Math.pow((u - uT1) / 0.03, 2)); // lampo entrando nella V e uscendo dal tunnel, sulla Luna
+      const ta = u < uT1 + 0.08 ? smooth((19.5 - z) / 7) : 0; tunnel.userData.setAlpha(ta); // le pareti sono già piene quando si attraversa la V
+      { // l'orizzonte ti precede di una sessantina di metri; arrivato alla bocca del tunnel resta lì e si dissolve
+        const open = 1 - smooth((u - (uT1 - 0.075)) / 0.06), hk = ta * open; horizon.visible = veil.visible = hk > 0.004;
+        if (horizon.visible) { const ua = Math.min(uT1 + 0.004, u + 62 / JOURNEY_LEN), ub = Math.min(uT1 + 0.012, u + 150 / JOURNEY_LEN);
+          horizon.position.copy(journey.getPointAt(ua)); horizon.lookAt(cam.position); horizon.material.uniforms.k.value = hk; horizon.material.uniforms.time.value = performance.now() / 1000;
+          veil.position.copy(journey.getPointAt(ub)); veil.lookAt(cam.position); veil.material.opacity = hk; } }
       const tk = Math.sin(Math.PI * clamp01((u - uT0 + 0.02) / (uT1 - uT0 + 0.04))), now = performance.now() / 1000;
       if (!reduce) {
         cam.fov += (portraitNow() ? 13 : 22) * tk; cam.updateProjectionMatrix();
         const roll = 0.045 * tk * Math.sin(now * 0.55); cam.up.set(Math.sin(roll), Math.cos(roll), 0);
       }
-      lens.uniforms.ca.value = (mobile ? 0.01 : 0.02) * tk;
+      lens.uniforms.ca.value = (mobile ? 0.01 : 0.02) * tk; lens.uniforms.warp.value = reduce ? 0 : tk;
       tunnel.userData.uniforms.glow.value = (0.6 + 0.4 * tk) * (tunnel.userData.uniforms.fade ?? 1);
     },
     onDone: arriveLab,
@@ -332,8 +444,9 @@ function setMoon(a) {
 }
 // 3 - il laboratorio visto dall'alto
 function arriveLab() {
-  renderer.setClearColor(0x1b2a47); cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0; lens.uniforms.flash.value = 0;
-  V.visible = tunnel.visible = false; setMoon(1); rig.breath = 1;
+  if (Q.light && dpr < dprTarget) { dpr = dprTarget; renderer.setPixelRatio(dpr); resize(); }
+  renderer.setClearColor(0x1b2a47); cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0; lens.uniforms.flash.value = 0; lens.uniforms.warp.value = 0;
+  V.visible = tunnel.visible = false; horizon.visible = veil.visible = false; setMoon(1); rig.breath = 1;
   store.go('LAB_EXTERIOR');
   say('The Website Lab');
   labReady();
@@ -350,16 +463,58 @@ function labReady() {
 let glowLab = false;
 // lo scorrimento rimasto dal tunnel non conta
 function enterLab(scrollAt) { if (store.state !== 'LAB_EXTERIOR' || rig.busy || (typeof scrollAt === 'number' && scrollAt - labReadyAt < 1500)) return; picks = []; dock(null); say(null); glowLab = false; canvas.style.cursor = ''; toLobby(); }
-function skip() {
+function skip(quiet) {
   if (!['INTRO', 'PORTAL'].includes(store.state)) return;
   store.go('LAB_EXTERIOR');
   rig.move = null; dock(null);
-  V.visible = tunnel.visible = false; lab.lab.visible = moon.visible = moon.userData.rocks.visible = true; setMoon(1);
-  cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0; lens.uniforms.flash.value = 0; tunnel.userData.setAlpha(0);
-  rig.set(OVER); rig.breath = 1; renderer.setClearColor(0x1b2a47); say('The Website Lab');
+  V.visible = tunnel.visible = false; horizon.visible = veil.visible = false; lab.lab.visible = moon.visible = moon.userData.rocks.visible = true; setMoon(1);
+  cam.up.set(0, 1, 0); lens.uniforms.ca.value = 0; lens.uniforms.flash.value = 0; lens.uniforms.warp.value = 0; tunnel.userData.setAlpha(0);
+  rig.set(OVER); rig.breath = 1; renderer.setClearColor(0x1b2a47); if (quiet !== true) say('The Website Lab');
   labReady();
 }
 $('#skip').addEventListener('click', skip);
+// scorciatoia dalla copertina: niente tunnel né arrivo, si apre subito il configuratore dentro il laboratorio
+function direct() {
+  if (store.state !== 'INTRO') return;
+  skip(true); picks = []; dock(null); say(null); glowLab = false; canvas.style.cursor = '';
+  store.go('FEATURE_SELECTION');
+  rig.set(P(L(0, 2.9, R_LAB + 5), L(0, 1.9, 2.0), 50));
+  rig.fly(LOBBY(), { dur: 1.8, onDone: () => conf.open(true) });
+  showCards(false);
+}
+store.on((st) => { if (st === 'LAB_EXTERIOR') store_.set('vitralia-seen', '1'); document.body.dataset.st = st; if (st !== 'INTRO') document.body.classList.remove('intro-ui'); });
+document.body.dataset.st = store.state; $('#direct').addEventListener('click', direct);
+{ const lead = $('#lead'); lead.textContent = t('lead'); const hero = $('#hero'), sm = hero.querySelector('small'); let i = 0; // il nome compare lettera per lettera
+  const split = (el, txt) => { el.textContent = ''; for (const ch of txt) { const s = document.createElement('span'); s.className = 'ch'; s.style.setProperty('--i', i++); s.textContent = ch === ' ' ? '\u00a0' : ch; el.append(s); } };
+  const a = document.createElement('span'); split(a, 'VITRALIA'); i += 3; split(sm, 'WEB STUDIO'); hero.textContent = ''; hero.append(a, sm); }
+// la copertina vive: la scena segue appena il dito o il mouse, e deriva piano da sola
+const par = { x: 0, y: 0, tx: 0, ty: 0, off: new THREE.Vector3() };
+addEventListener('pointermove', (e) => { par.tx = (e.clientX / innerWidth - 0.5) * 2; par.ty = (e.clientY / innerHeight - 0.5) * 2; }, { passive: true });
+// bagliore del Sole che spunta dietro il bordo della Terra, alle spalle della V: si accende all'apertura, come un'alba
+const flare = (() => { const tex = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'lighter';
+    let g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, h / 2); g.addColorStop(0, 'rgba(255,250,240,1)'); g.addColorStop(0.12, 'rgba(210,230,255,.75)'); g.addColorStop(0.4, 'rgba(90,150,255,.2)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.save(); c.translate(w / 2, h / 2); c.scale(1, 0.06); g = c.createRadialGradient(0, 0, 0, 0, 0, w / 2); g.addColorStop(0, 'rgba(200,225,255,.9)'); g.addColorStop(0.5, 'rgba(110,170,255,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-w / 2, -h * 8, w, h * 16); c.restore();
+    c.globalCompositeOperation = 'source-over'; g = c.createLinearGradient(0, h * 0.5, 0, h * 0.64); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); c.fillStyle = g; c.fillRect(0, h * 0.5, w, h * 0.5); }); // sotto il bordo della Terra il bagliore si spegne: il Sole sta dietro
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+  m.scale.set(2600, 1300, 1); m.visible = false; m.renderOrder = -5; scene.add(m); return m; })();
+let introT0 = 0; const _fd = new THREE.Vector3(), _fu = new THREE.Vector3();
+// alone attorno al laboratorio visto da fuori: lo stacca dal buio, come il controluce di un set
+const halo = (() => { const tex = canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(120,180,255,.55)'); g.addColorStop(0.35, 'rgba(80,150,255,.2)'); g.addColorStop(1, 'rgba(40,110,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); });
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+  m.position.copy(L(0, 7, 0)); m.scale.set(84, 44, 1); m.visible = false; m.renderOrder = -4; scene.add(m); return m; })();
+{ const hero = $('#hero'), sync = (st) => hero.classList.toggle('on', st === 'INTRO'); store.on(sync); sync(store.state); }
+// cosa vendiamo e da quanto, subito: una riga in apertura e i prezzi sempre a un tocco
+{ const P = cfg.packages || {}, esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const least = Math.min(...Object.values(P).map((p) => p.price).filter((n) => n > 0));
+  const pitch = $('#pitch'); pitch.textContent = t('pitchShort', { p: fmt(least) }); pitch.setAttribute('aria-label', pitch.textContent + ' — ' + t('prices')); pitch.addEventListener('click', () => $('#prices').click());
+  store.on((st) => pitch.classList.toggle('on', st === 'INTRO')); pitch.classList.toggle('on', store.state === 'INTRO' || store.state === 'INITIAL');
+  $('#priceList').innerHTML = Object.keys(P).map((k) => { const p = P[k], price = p.price == null ? t('onRequest') : `${p.from ? t('from') + ' ' : ''}CHF ${fmt(p.price)}`;
+    return `<li><div><b>${esc(tr('packages', k, 'name', p.name))}</b><small>${esc(tr('packages', k, 'desc', p.desc))}</small></div><div class="r"><b>${esc(price)}</b>${p.deposit ? `<small>${esc(t('depositLine', { d: fmt(p.deposit) }))}</small>` : ''}</div></li>`; }).join('');
+  $('#priceNote').textContent = cfg.buildDays ? t('onlineInSub', { n: cfg.buildDays }) : '';
+  const ov = $('#priceOv'), shut = () => { ov.hidden = true; };
+  $('#prices').addEventListener('click', () => { ov.hidden = false; $('#priceClose').focus(); });
+  $('#priceClose').addEventListener('click', shut); $('#priceGo').addEventListener('click', shut);
+  ov.addEventListener('click', (e) => { if (e.target === ov) shut(); }); addEventListener('keydown', (e) => { if (e.key === 'Escape' && !ov.hidden) shut(); }); }
 addEventListener('wheel', (e) => { if (e.deltaY > 8) { if (store.state === 'INTRO') enter(); else if (store.state === 'LAB_EXTERIOR') enterLab(e.timeStamp); } }, { passive: true });
 let ty = 0; addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; }, { passive: true });
 addEventListener('touchmove', (e) => { if (ty - e.touches[0].clientY > 30) { if (store.state === 'INTRO') enter(); else if (store.state === 'LAB_EXTERIOR') enterLab(e.timeStamp); } }, { passive: true });
@@ -563,7 +718,7 @@ const returnVia = () => [cam.position.clone().add(new THREE.Vector3(0, 60, 220))
 function backToLab() {
   fx = null; impact.visible = false; orbitRing.visible = false; hideFinal(); trail.visible = false; panel.visible = false; comet.visible = false; dust.visible = false;
   const R = rk.rocket; rk.group.add(R); R.position.set(0, 0.5, 0); R.quaternion.identity(); R.scale.setScalar(1); R.visible = true;
-  rk.flameMat.uniforms.k.value = 0; rk.engineLight.intensity = 0; for (const sm of rk.smoke) sm.s.material.opacity = 0;
+  rk.flameMat.uniforms.k.value = 0; rk.engineLight.intensity = 0; for (const sm of rk.smoke) sm.s.material.opacity = 0; rk.blast.visible = rk.sparks.visible = false; rk.bellGlow.color.setRGB(0, 0, 0); rk.flame.scale.setScalar(1);
   lab.lab.visible = true; renderer.setClearColor(0x1b2a47); rig.breath = 1; say(null);
 }
 function hideFinal() { ui.final.classList.remove('on'); setTimeout(() => { if (!ui.final.classList.contains('on')) ui.final.hidden = true; }, 900); }
@@ -580,7 +735,7 @@ function flyToPad({ preview }) {
 }
 let fx = null;
 // inquadratura finale: tutta la Terra, vista dall'alto e di lato (la Luna resta fuori campo), un po' in basso per lasciare spazio alla scritta
-const ORBIT_CAM = EARTH.c.clone().add(new THREE.Vector3(2834, 3052, 1962).multiplyScalar(1.22)), ORBIT_LOOK = EARTH.c.clone().add(new THREE.Vector3(0, 1850, 0));
+const ORBIT_CAM = EARTH.c.clone().add(new THREE.Vector3(2834, 3052, 1962).multiplyScalar(1.22)), ORBIT_LOOK = EARTH.c.clone().add(new THREE.Vector3(0, 1000, 0)); // in verticale la Terra sta poco sotto il centro, le scritte sopra
 const ORBIT_POSE = () => (innerWidth / innerHeight < 1 ? P(ORBIT_CAM, ORBIT_LOOK, 54) : P(EARTH.c.clone().add(ORBIT_CAM.clone().sub(EARTH.c).multiplyScalar(1.12)), EARTH.c.clone().add(new THREE.Vector3(0, 700, 0)).addScaledVector(ORB.e1, -1500), 54)); // sugli schermi larghi: Terra a destra, scritta a sinistra
 // dove il razzo arriva in orbita e diventa il sito: a destra della scritta (sopra, in verticale)
 function finale() {
@@ -622,17 +777,28 @@ function tickLaunch(now) {
   const t = now - fx.t0, R = rk.rocket, ign = smooth(t / 1.4);
   rk.flameMat.uniforms.k.value = ign * (0.85 + Math.sin(now * 40) * 0.08) * (fx.arrived ? 0 : 1); rk.flameMat.uniforms.t.value = now;
   rk.engineLight.intensity = ign * 900 * (fx.arrived ? 0 : 1);
+  // l'interno delle campane si arroventa; nel vuoto il pennacchio si allarga e si allunga con la quota
+  rk.bellGlow.color.setRGB(1.0, 0.72, 0.42).multiplyScalar(ign * 2.2 * (fx.arrived ? 0.5 : 1));
+  const alt = smooth((t - 2.2) / 5); rk.flame.scale.set(1 + alt * 0.9, 0.55 + 0.45 * smooth(t / 2.2) + alt * 0.5, 1 + alt * 0.9);
   for (const sm of rk.smoke) {
-    const tt = Math.max(0, t - sm.d), r = Math.min(16, sm.v * tt * 3.2);
-    sm.s.position.set(Math.cos(sm.a) * r, 0.9 + tt * 0.35, Math.sin(sm.a) * r);
-    const sc = 1.2 + tt * 1.7; sm.s.scale.set(sc, sc, sc); sm.s.material.opacity = ign * Math.max(0, 0.55 - tt * 0.04);
+    const tt = Math.max(0, t - sm.d), r = Math.min(26, 0.6 + sm.v * tt * 4.4 / (1 + tt * 0.12));
+    sm.s.position.set(Math.cos(sm.a) * r, 0.9 + tt * 0.3 * sm.big + r * 0.03, Math.sin(sm.a) * r);
+    const sc = (1.4 + tt * 2.3) * sm.big; sm.s.scale.set(sc, sc, sc); sm.s.material.opacity = ign * Math.max(0, 0.36 - tt * 0.03) * (t > sm.d ? 1 : 0);
+    // vicino al motore il fumo è illuminato a caldo, poi torna grigio lunare
+    const warm = Math.max(0, 1 - r / 9) * Math.max(0, 1 - (t - 1.7) / 3); sm.s.material.color.setRGB(0.85 + 0.15 * warm, 0.87 + 0.02 * warm, 0.9 - 0.25 * warm);
   }
+  // onda d'urto sul piazzale all'accensione
+  { const bt = t - 0.25, B = rk.blast; B.visible = bt > 0 && bt < 2.6 && !reduce; if (B.visible) { B.scale.setScalar(1 + bt * 13); B.material.uniforms.k.value = Math.pow(Math.max(0, 1 - bt / 2.6), 1.6) * 0.5; } }
+  // scintille
+  { const S = rk.sparks, P = S.geometry.attributes.position.array; S.visible = t > 0.2 && t < 5.5 && !reduce;
+    if (S.visible) { for (let i = 0; i < rk.spSeed.length; i++) { const q = rk.spSeed[i], tt = Math.max(0, t - 0.2 - q.d), r = q.v * tt / (1 + tt * 0.25); P[i * 3] = Math.cos(q.a) * r; P[i * 3 + 1] = Math.max(0.56, 0.6 + q.up * tt - 0.81 * tt * tt); P[i * 3 + 2] = Math.sin(q.a) * r; }
+      S.geometry.attributes.position.needsUpdate = true; S.material.opacity = ign * Math.max(0, 1 - (t - 2.5) / 3); } }
   // avanzamento: parte da fermo, accelera, rallenta all'arrivo in orbita
   const tau = clamp01((t - 1.7) / fx.T), u = tau * tau * (3 - 2 * tau);
   const pos = fx.route.getPointAt(u), tan = fx.route.getTangentAt(Math.min(u, 0.999));
   if (!fx.arrived) { R.position.copy(pos); R.quaternion.copy(_q.setFromUnitVectors(_y, tan)); }
   trail.material.uniforms.r.value = u;
-  if (t > 2 && t < 3.2) R.position.x += Math.sin(now * 70) * 0.03; // vibrazione del motore
+  if (t > 0.5 && t < 3.2) R.position.x += Math.sin(now * 70) * 0.03 * smooth((t - 0.5) / 1.2); // vibrazione del motore
   // camera: dalla posizione a terra passa all'inseguimento; la distanza cresce con la velocità; all'arrivo si mette nell'inquadratura finale
   // la camera insegue il razzo restando dal lato da cui guarda l'inquadratura finale: il razzo si muove sempre nello stesso verso sullo schermo
   const away = _v.copy(fx.F.end.p).sub(pos).normalize();
@@ -644,7 +810,7 @@ function tickLaunch(now) {
   // il razzo resta nella parte sinistra dello schermo, come quando entra in orbita: nessuno spostamento all'indietro nel passaggio all'inquadratura finale
   const lookR = pos.clone().add(new THREE.Vector3(0, 2 + 4 * smooth(u * 3), 0)).addScaledVector(fx.F.right, D * 0.3 * smooth((t - 2.5) / 2.5)).addScaledVector(fx.F.up, D * 0.18 * smooth((t - 2.5) / 2.5));
   rig.look.copy(fx.lookFrom).lerp(lookR, smooth((t - 0.6) / 2.2)).lerp(fx.F.end.t, fin);
-  if (t > 2 && t < 3.5) cam.position.y += Math.sin(now * 55) * 0.04 * (3.5 - t); // la camera sente il motore
+  if (t > 0.4 && t < 4.5 && !reduce) { const sh = smooth((t - 0.4) / 1.2) * smooth((4.5 - t) / 1.6) * 0.085; cam.position.y += Math.sin(now * 55) * sh; cam.position.x += Math.sin(now * 43 + 1.3) * sh * 0.7; } // la camera sente il motore
   if (fx.arrived) { const d = now - fx.arrived; cam.position.copy(fx.F.end.p).add(drift(d)); rig.look.copy(fx.F.end.t).addScaledVector(drift(d), 0.4); }
   cam.lookAt(rig.look);
   if (u > 0.55 && lab.lab.visible) lab.lab.visible = false;
@@ -707,17 +873,42 @@ async function returnFromStripe() {
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
   if (rig.at) cam.fov = rig.at.fov;
-  cam.updateProjectionMatrix(); composer.setPixelRatio(dpr); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2);
+  cam.updateProjectionMatrix(); composer.setPixelRatio(dpr); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2); if (lens) lens.uniforms.px.value.set(1 / (w * dpr), 1 / (h * dpr));
   if (!ui.pass.hidden) fitPass();
 }
 addEventListener('resize', () => { dprTarget = dprFor(); dpr = Math.min(dpr, dprTarget); renderer.setPixelRatio(dpr); resize(); });
 
+// ---- esplorazione libera del laboratorio (e un primo regalo nascosto, di prova) ----
+const gifts = [Object.assign(makeGift(lab.lab, -16.3, 0.62, 7.3), { code: 'VITRALIA-EXPLORA' })]; // dietro la pianta, vicino alla vetrata
+explorer = makeExplorer({ cam, canvas, floorY: LAB.y + 0.31, center: LAB, radius: R_LAB, gifts, onGift: (g) => { $('#giftCode').textContent = g.code; $('#giftOv').hidden = false; sound.chime?.(880); } });
+{ const btn = $('#explore'), hint = $('#xhint'), CAN = new Set(['FEATURE_SELECTION', 'DEPARTMENT_INTERIOR', 'WORKSTATION_SELECTION']); let saved = null, hintT = 0;
+  const label = () => { btn.textContent = explorer.active ? t('backTour') : t('explore'); };
+  const sync = () => { btn.hidden = !(explorer.active || CAN.has(store.state)); label(); };
+  store.on(() => { if (explorer.active) leave(true); sync(); });
+  function leave(silent) { explorer.exit(); document.body.classList.remove('exploring'); hint.classList.remove('on'); cam.fov = saved.fov; cam.updateProjectionMatrix();
+    if (!silent) rig.fly(P(saved.p, saved.t, saved.fov0), { dur: 1.5 }); sync(); }
+  btn.addEventListener('click', () => { if (explorer.active) { leave(false); return; } if (rig.busy) return;
+    saved = { p: cam.position.clone(), t: rig.look.clone(), fov: cam.fov, fov0: rig.at?.fov ?? cam.fov }; rig.move = null; explorer.enter(); document.body.classList.add('exploring');
+    hint.textContent = t('exploreHint'); hint.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => hint.classList.remove('on'), 6500); sync(); });
+  $('#giftClose').addEventListener('click', () => { $('#giftOv').hidden = true; }); $('#giftOv').addEventListener('click', (e) => { if (e.target.id === 'giftOv') $('#giftOv').hidden = true; });
+  sync(); }
 const tmpC = new THREE.Color();
 let firstFrame = false, fastCount = 0;
 let last = performance.now() / 1000, frames = 0, fpsT = last, slowCount = 0;
 function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now;
-  rig.update(now);
+  cam.position.sub(par.off);
+  if (explorer.active) explorer.update(dt); else rig.update(now);
+  { const on = store.state === 'INTRO', k = on ? Math.min(1, Math.max(0, (now - introT0) / 3.4)) : 1, e = k * k * (3 - 2 * k); // apertura: dal buio alla luce piena
+    renderer.toneMappingExposure = 1.06 * (reduce ? 1 : 0.1 + 0.9 * e);
+    const ext = store.state === 'LAB_EXTERIOR' && !rig.move, xk = ext ? Math.min(1, Math.max(0, (performance.now() - labReadyAt) / 3000)) : 0;
+    const fk = on ? Math.min(1, Math.max(0, (now - introT0 - 0.9) / 2.8)) : 0; flare.material.opacity += ((on ? fk * (0.8 + 0.08 * Math.sin(now * 0.7)) : ext ? 0.55 : 0) - flare.material.opacity) * Math.min(1, dt * 3); flare.visible = flare.material.opacity > 0.004;
+    if (flare.visible) { _fd.copy(EARTH.c).sub(cam.position).normalize(); _fu.set(0, 1, 0).addScaledVector(_fd, -_fd.y).normalize(); flare.position.copy(EARTH.c).addScaledVector(_fu, EARTH.r * 0.992); } // il punto più alto del bordo della Terra, da dove si guarda
+    halo.material.opacity += ((store.state === 'LAB_EXTERIOR' ? 0.42 : 0) - halo.material.opacity) * Math.min(1, dt * 1.5); halo.visible = halo.material.opacity > 0.004;
+    par.x += (par.tx - par.x) * Math.min(1, dt * 2.2); par.y += (par.ty - par.y) * Math.min(1, dt * 2.2);
+    if (on && !reduce && !explorer.active) { par.off.set(par.x * 0.9 + Math.sin(now * 0.21) * 0.35, -par.y * 0.5 + Math.cos(now * 0.17) * 0.2, 0).multiplyScalar(e); cam.position.add(par.off); cam.lookAt(rig.look); }
+    else if (ext && !reduce && !explorer.active) { par.off.set(par.x * 2.2 + Math.sin(now * 0.13) * 3.2, -par.y * 0.8 + Math.sin(now * 0.09) * 0.5, -(0.5 - 0.5 * Math.cos(now * 0.1)) * 3.5).multiplyScalar(xk * xk * (3 - 2 * xk)); cam.position.add(par.off); cam.lookAt(rig.look); } // all'esterno la camera non sta mai ferma: scivola piano di lato e si avvicina
+    else par.off.set(0, 0, 0); }
   // schede dei reparti: salgono o scendono nel pavimento, quella puntata si illumina
   for (const k of KEYS) {
     const c = cards[k], hot = glow.card === k;
@@ -747,7 +938,16 @@ function frame() {
   people.tick(dt, lab.lab.visible);
   rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); // il cielo è infinitamente lontano dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0);
   if (ui.tag._w) placeTag();
+  { // dentro il laboratorio: pavimento a specchio acceso e messa a fuoco da obiettivo (sfocatura morbida ai bordi)
+    const inside = lab.lab.visible && cam.position.distanceTo(LAB) < R_LAB + 1.5 && cam.position.y - LAB.y < 9;
+    if (lab.lab.userData.mirror) lab.lab.userData.mirror.visible = inside && Q.tier !== 'low';
+    if (bloom) bloom.strength += (((mobile ? 0.45 : 0.6) * (inside ? 0.45 : 1)) - bloom.strength) * Math.min(1, dt * 3); // dentro, meno alone attorno alle luci
+    if (glassPass) { const U = glassPass.u.u_dof, target = inside && !reduce ? 0.38 : 0; U.value += (target - U.value) * Math.min(1, dt * 2.5); } }
+  if (updateGlass) updateGlass();
   composer.render(dt);
+  if (overlayOn) { // testi dei cartelli: disegnati per ultimi, alla risoluzione piena, sopra il vetro
+    const ac = renderer.autoClear, bg = scene.background; renderer.autoClear = false; scene.background = null; // con uno sfondo a tinta unita three.js cancellerebbe lo schermo
+    cam.layers.set(1); renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, cam); cam.layers.set(0); scene.background = bg; renderer.autoClear = ac; }
   // qualità adattiva: se il dispositivo fatica, si riduce la risoluzione
   if (!firstFrame) { firstFrame = true; $('#loading').style.opacity = 0; setTimeout(() => ($('#loading').hidden = true), 800); }
   // qualità adattiva: se il computer fatica si abbassa la risoluzione, poi si spegne il bagliore

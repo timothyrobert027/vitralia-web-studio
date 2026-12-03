@@ -133,3 +133,9 @@ Nell'atrio del laboratorio il cliente indica settore e nome dell'attività, acce
 - Il rilevamento dei moduli deve essere attivo (Forms → Form detection → Enable).
 - Con i pagamenti attivi, funzionalità e settore viaggiano anche nei metadati della sessione Stripe. Il prezzo resta calcolato sul server.
 - Manca un'informativa sulla privacy da collegare al consenso.
+
+## Modelli 3D
+
+`assets/models/`: razzo, salotto, scrivania, sedia, pianta, colonna e nave da carico generati con Higgsfield (immagine GPT Image 2.6 → modello con Meshy), poi compressi con glTF-Transform (texture WebP 1K–2K). `js/models.js` li carica all'arrivo al laboratorio; se un file manca restano le forme costruite in codice.
+
+`js/glasspass.js`: Liquid Glass con rifrazione vera, adattato da liquid-glass di zerowing (licenza MIT). `js/vendor/jsm/Reflector.js`: three.js (MIT). `assets/fonts/`: Inter (SIL OFL 1.1).
