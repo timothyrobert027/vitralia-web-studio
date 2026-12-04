@@ -19,10 +19,16 @@ function hullRadius(root) {
 function instances(gltf, parent, place, env = 1.0) {
   gltf.scene.updateMatrixWorld(true); const out = [];
   gltf.scene.traverse((o) => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, place.length), M = new THREE.Matrix4();
-    o.material.envMapIntensity = env; if (o.material.map) o.material.map.anisotropy = 8;
+    o.material.envMapIntensity = env; if (o.material.map) o.material.map.anisotropy = 8; naturalize(o.material);
     place.forEach((P, i) => im.setMatrixAt(i, M.multiplyMatrices(P, o.matrixWorld))); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; parent.add(im); out.push(im); });
   return out;
 }
+// i modelli generati portano la luce "dipinta" nella texture (emissiva al 100%): brillano da soli e sembrano di ghiaccio.
+// Se ne lascia appena un velo (le ombre dipinte aiutano), il resto lo fanno le luci vere del laboratorio.
+function naturalize(m) { if (!m || m.userData.nat) return; m.userData.nat = true;
+  if (m.emissiveMap) m.emissiveIntensity = 0.16;
+  if (m.metalnessMap || m.metalness > 0.35) { m.metalness = Math.min(m.metalness, 0.35); m.roughness = Math.max(m.roughness, 0.5); } // niente specchi frastagliati
+  if (m.normalScale) m.normalScale.set(0.8, 0.8); m.needsUpdate = true; }
 const TRS = (x, y, z, yaw, s) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s, s, s));
 
 export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, ready = (r, f) => f() }) {
@@ -53,7 +59,11 @@ export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, re
     // colonne ad albero lungo la facciata: danno struttura e scala alla sala
     L.load('assets/models/column.glb', (g) => { const s = 3.5, P = [];
       for (let k = 0; k < 8; k++) { const a = ((22.5 + 45 * k) * Math.PI) / 180, r = R_LAB - 1.5; P.push(TRS(Math.cos(a) * r, 0.31 + 0.95 * s, Math.sin(a) * r, -a + Math.PI / 4, s)); }
-      instances(g, lab.lab, P, 1.2);
+      // colonne: la texture generata è un mosaico di riflessi (sembra ghiaccio rotto). Si tiene la forma e si veste di metallo satinato chiaro,
+      // come la struttura vera di una cupola: le luci del laboratorio la modellano in modo naturale
+      const sat = new THREE.MeshStandardMaterial({ color: 0xc9d3e0, metalness: 0.55, roughness: 0.32, envMapIntensity: 1.1 });
+      g.scene.traverse((o) => { if (o.isMesh) { o.material = sat; o.geometry.computeVertexNormals(); } });
+      instances(g, lab.lab, P, 1.1);
     }, undefined, () => {});
   }
   // --- razzo ---

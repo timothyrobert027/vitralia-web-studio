@@ -25,7 +25,7 @@ export function liquidMove(host, from, to, apply) {
   if (from && from !== to) from.classList.remove('on');
   apply && apply(); // il testo della nuova voce cambia subito colore: la risposta al tocco è immediata
   const an = drop.animate([{ transform: T(a), opacity: from ? 1 : 0 }, { transform: T(mid, st), opacity: 1, offset: 0.5 }, { transform: 'translate(0,0) scale(1,1)', opacity: 1 }], { duration: dur, easing: 'cubic-bezier(.3,1.2,.45,1)' });
-  let done = false; const end = () => { if (done) return; done = true; for (const c of [from, to]) if (c) c.classList.remove('lg-moving'); drop.remove(); };
+  let done = false; const end = () => { if (done) return; done = true; for (const c of [from, to]) if (c) c.classList.remove('lg-moving'); setTimeout(() => drop.remove(), 280); }; // la voce si colora sopra la capsula, poi la capsula se ne va: nessun istante vuoto
   an.onfinish = end; setTimeout(end, dur + 200); // di riserva, se la scheda è in secondo piano
 }
 

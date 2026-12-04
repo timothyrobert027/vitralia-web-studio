@@ -199,7 +199,7 @@ function makeComposer() {
         { float lu=dot(c,vec3(.299,.587,.114));                                // finitura cinematografica: contrasto morbido, ombre fredde e luci calde
           c=mix(c,c*c*(3.-2.*c),.3);
           c+=.04*mix(vec3(-.3,.08,.5),vec3(.5,.2,-.4),smoothstep(.12,.78,lu));
-          c=mix(vec3(lu),c,1.1); }
+          c=mix(vec3(lu),c,1.05); }
         c+=(h(vUv*vec2(1731.,977.)+fract(time*7.3))-.5)*grain;
         gl_FragColor=vec4(c,1.);}` });
   composer.addPass(lens);
@@ -210,10 +210,10 @@ function makeComposer() {
 makeComposer();
 
 // ================= luci =================
-scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x0d1018, 0.27));
+scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x1a1510, 0.2)); // ambiente basso: le ombre restano ombre, il rimbalzo dal suolo è caldo come la regolite
 // luce della Terra: un chiarore azzurro dal lato del pianeta, senza ombre, che apre le zone in ombra (crateri, lato buio del laboratorio)
 { const es = new THREE.DirectionalLight(0x7fa6ff, 0.38); es.position.copy(EARTH.c); es.target.position.copy(LAB); scene.add(es, es.target); }
-const sun = new THREE.DirectionalLight(0xdfe7ff, 1.6);
+const sun = new THREE.DirectionalLight(0xfff2e0, 1.85); // sole senza atmosfera: luce dura e quasi bianca, contrasti netti come nelle foto lunari
 sun.position.copy(LAB).addScaledVector(SUN_DIR, 120); sun.target.position.copy(LAB); scene.add(sun, sun.target);
 if (Q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadows, Q.shadows); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 300 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; }
 
@@ -604,6 +604,7 @@ const conf = configurator({
     const fromOrbit = store.state === 'PREVIEW_FLIGHT'; if (fromOrbit) { backToLab(); store.go('FEATURE_SELECTION'); }
     rooms.hideAssembly(); glow.dept = k; showCards(false); sound.whoosh();
     picks = rooms.picks().filter((p) => rooms.tiles[p.id].k === k).map((p) => ({ obj: p.obj, on: () => pickFn?.(p.id) }));
+    for (const t of Object.values(rooms.tiles)) { const tx = t.k === k && t.on.material.map; if (tx && !warmSeen.has(tx)) { warmSeen.add(tx); warmQ.push(tx); } } // le tessere accese di questa sala salgono subito sulla scheda: il primo tocco non scatta
     rig.fly(roomPose(k), fromOrbit ? { dur: reduce ? 2 : 6, via: [...returnVia(), L(0, 3.4, 1.5)] } : { dur: reduce ? 1.2 : 2.6, via: [L(0, 3.4, 1.5)] });
   },
   onAssemble: (ids, name) => {

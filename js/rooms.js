@@ -32,23 +32,49 @@ function iconImg(id, color) {
 // bare: solo icona e testo, senza fondo né cornice (quando la tessera è disegnata come lastra di vetro vero)
 // fondo fumé: nero bluastro che sfuma verso i bordi (strati concentrici), senza un contorno netto
 function smoked(c, w, h, r, a = 0.105) { c.fillStyle = `rgba(4,9,20,${a})`; for (let i = 0; i < 8; i++) { const d = i * 0.6; c.beginPath(); c.roundRect(d, d, w - d * 2, h - d * 2, Math.max(4, r - d * 0.6)); c.fill(); } }
-// tessera di vetro come i pulsanti dell'interfaccia: spenta = vetro scuro traslucido con filo di luce; accesa = verde acqua pieno e lucido
+// tessera = una piccola vetrata con un display spaziale dentro: cornice di metallo chiaro, lastra di vetro scuro
+// con riflesso e reticolo sottile, angoli da mirino; accesa, il display si illumina di luce verde acqua
 function glassTile(c, w, h, on) {
-  const x = 8, y = 8, W = w - 16, H = h - 16, r = H / 2; c.save();
-  c.shadowColor = on ? 'rgba(63,224,204,.55)' : 'rgba(0,6,20,.5)'; c.shadowBlur = on ? 26 : 14;
-  const g = c.createLinearGradient(0, y, 0, y + H);
-  if (on) { g.addColorStop(0, 'rgb(150,246,232)'); g.addColorStop(0.5, 'rgb(92,222,206)'); g.addColorStop(1, 'rgb(52,184,190)'); }
-  else { g.addColorStop(0, 'rgba(70,96,140,.62)'); g.addColorStop(0.5, 'rgba(26,40,72,.7)'); g.addColorStop(1, 'rgba(14,24,48,.78)'); }
-  c.fillStyle = g; c.beginPath(); c.roundRect(x, y, W, H, r); c.fill(); c.shadowBlur = 0;
-  c.beginPath(); c.roundRect(x, y, W, H, r); c.clip();
-  const hi = c.createLinearGradient(0, y, 0, y + H * 0.55); hi.addColorStop(0, on ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.2)'); hi.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = hi; c.beginPath(); c.ellipse(w / 2, y, W * 0.6, H * 0.5, 0, 0, Math.PI * 2); c.fill();
-  c.restore(); c.lineWidth = 2.5; c.strokeStyle = on ? 'rgba(220,255,250,.95)' : 'rgba(255,255,255,.38)'; c.beginPath(); c.roundRect(x + 1, y + 1, W - 2, H - 2, r - 1); c.stroke();
+  const x = 10, y = 10, W = w - 20, H = h - 20, r = 24, b = 7; // b: spessore della cornice
+  c.save();
+  // ombra / alone sotto la vetrata
+  c.shadowColor = on ? 'rgba(63,224,204,.75)' : 'rgba(0,6,20,.7)'; c.shadowBlur = on ? 30 : 16; c.shadowOffsetY = on ? 0 : 4;
+  const fr = c.createLinearGradient(0, y, 0, y + H); // cornice: alluminio chiaro in alto, più scuro in basso
+  fr.addColorStop(0, on ? 'rgb(214,255,250)' : 'rgb(178,196,222)'); fr.addColorStop(0.45, on ? 'rgb(120,224,214)' : 'rgb(92,110,140)'); fr.addColorStop(1, on ? 'rgb(40,150,160)' : 'rgb(40,52,76)');
+  c.fillStyle = fr; c.beginPath(); c.roundRect(x, y, W, H, r); c.fill(); c.shadowBlur = 0; c.shadowOffsetY = 0;
+  // lastra / display
+  const ix = x + b, iy = y + b, iw = W - 2 * b, ih = H - 2 * b, ir = r - b * 0.8;
+  c.beginPath(); c.roundRect(ix, iy, iw, ih, ir); c.clip();
+  if (on) { const g = c.createRadialGradient(ix + iw * 0.35, iy + ih * 0.3, 10, ix + iw * 0.5, iy + ih * 0.5, iw * 0.75);
+    g.addColorStop(0, 'rgb(52,170,176)'); g.addColorStop(0.55, 'rgb(14,92,108)'); g.addColorStop(1, 'rgb(6,40,58)'); c.fillStyle = g; }
+  else { const g = c.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, 'rgb(22,34,60)'); g.addColorStop(0.6, 'rgb(10,16,32)'); g.addColorStop(1, 'rgb(6,10,22)'); c.fillStyle = g; }
+  c.fillRect(ix, iy, iw, ih);
+  // reticolo del display e righe di scansione, appena percettibili
+  c.strokeStyle = on ? 'rgba(160,255,240,.12)' : 'rgba(140,190,255,.06)'; c.lineWidth = 1;
+  for (let gx = ix + 16; gx < ix + iw; gx += 22) { c.beginPath(); c.moveTo(gx, iy); c.lineTo(gx, iy + ih); c.stroke(); }
+  for (let gy = iy + 12; gy < iy + ih; gy += 22) { c.beginPath(); c.moveTo(ix, gy); c.lineTo(ix + iw, gy); c.stroke(); }
+  c.fillStyle = on ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.02)'; for (let sy = iy; sy < iy + ih; sy += 4) c.fillRect(ix, sy, iw, 1.4);
+  // luce interna: bordo del display che si accende
+  const lg = c.createLinearGradient(0, iy, 0, iy + ih); lg.addColorStop(0, on ? 'rgba(190,255,245,.5)' : 'rgba(150,190,255,.18)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+  c.strokeStyle = lg; c.lineWidth = 3; c.beginPath(); c.roundRect(ix + 1.5, iy + 1.5, iw - 3, ih - 3, ir); c.stroke();
+  // riflesso del vetro: una fascia diagonale chiara
+  const sh = c.createLinearGradient(ix, iy, ix + iw * 0.6, iy + ih); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.42, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, on ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.08)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)');
+  c.fillStyle = sh; c.fillRect(ix, iy, iw, ih);
+  const top = c.createLinearGradient(0, iy, 0, iy + ih * 0.35); top.addColorStop(0, on ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.1)'); top.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = top; c.fillRect(ix, iy, iw, ih * 0.35);
+  c.restore();
+  // angoli da mirino (display spaziale)
+  c.strokeStyle = on ? 'rgba(210,255,248,.95)' : 'rgba(127,240,224,.55)'; c.lineWidth = 3; c.lineCap = 'round'; const k = 16, m = x + b + 10, n = y + b + 10, M = x + W - b - 10, N = y + H - b - 10;
+  for (const [px, py, dx, dy] of [[m, n, 1, 1], [M, n, -1, 1], [m, N, 1, -1], [M, N, -1, -1]]) { c.beginPath(); c.moveTo(px, py + dy * k); c.lineTo(px, py); c.lineTo(px + dx * k, py); c.stroke(); }
+  // spia di stato in alto a destra
+  c.fillStyle = on ? '#9dffef' : 'rgba(150,170,200,.45)'; c.shadowColor = '#3fe0cc'; c.shadowBlur = on ? 14 : 0; c.beginPath(); c.arc(M - 10, n + 10, 5, 0, 7); c.fill(); c.shadowBlur = 0;
+  // riquadro dell'icona
+  c.fillStyle = on ? 'rgba(200,255,248,.16)' : 'rgba(150,190,255,.07)'; c.strokeStyle = on ? 'rgba(200,255,248,.55)' : 'rgba(150,190,255,.22)'; c.lineWidth = 2;
+  c.beginPath(); c.roundRect(30, h / 2 - 56, 112, 112, 22); c.fill(); c.stroke();
 }
 const FILL = false; // con il vetro vero il fondo della tessera lo dà la lastra (segue esattamente il suo contorno): la texture porta solo icona e testo
 function tileTexture(f, on, bare = false) {
-  const ink = on ? '#02141a' : '#ffffff'; // scelta: testo scuro su vetro verde acqua, come il pulsante principale
-  const img = iconImg(f.id, on ? ink : bare ? ink : '#cfe0f5');
+  const ink = bare && on ? '#02141a' : '#ffffff'; // scelta: testo scuro su vetro verde acqua, come il pulsante principale
+  const img = iconImg(f.id, bare ? ink : on ? '#e8fffb' : '#a9c4e6');
   const K = document.documentElement.classList.contains('q-light') ? 2 : 3, tex = canvasTex(512 * K, 252 * K, (c) => draw(c)); tex.anisotropy = 16; // tre volte la misura: il testo resta nitido anche da vicino
   function draw(c) {
     const w = 512, h = 252, lg = bare; c.setTransform(K, 0, 0, K, 0, 0); c.clearRect(0, 0, w, h);
@@ -60,13 +86,13 @@ function tileTexture(f, on, bare = false) {
       const hi = c.createLinearGradient(0, 0, 0, h * 0.5); hi.addColorStop(0, 'rgba(255,255,255,.42)'); hi.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = hi; c.beginPath(); c.ellipse(w / 2, 0, w * 0.62, h * 0.44, 0, 0, Math.PI * 2); c.fill(); // riflesso in alto
       const lo = c.createLinearGradient(0, h * 0.7, 0, h); lo.addColorStop(0, 'rgba(6,60,80,0)'); lo.addColorStop(1, 'rgba(6,60,80,.34)'); c.fillStyle = lo; c.fillRect(0, h * 0.7, w, h * 0.3); c.restore();
     } // scelta: verde acqua pieno come il pulsante principale (il testo sta sopra, il vetro aggiunge bordo e riflesso) // sotto il vetro vero: fondo fumé scuro con i bordi sfumati, così le scritte si leggono sempre e non si vede un secondo contorno
-    if (img.complete && img.naturalWidth) c.drawImage(img, 34, h / 2 - 48, 96, 96);
-    c.fillStyle = on ? ink : bare ? ink : '#f2f7ff'; c.shadowColor = on ? 'rgba(255,255,255,.35)' : 'rgba(0,8,24,.85)'; c.shadowBlur = on ? 2 : 10; c.font = (on ? '700' : '600') + ' 44px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.textBaseline = 'middle';
-    const lab = tr('features', f.id, 'label', f.label), words = lab.split(' '); let l1 = lab, l2 = '';
-    if (c.measureText(lab).width > 330) { let i = words.length - 1; while (i > 0 && c.measureText(words.slice(0, i).join(' ')).width > 330) i--; l1 = i ? words.slice(0, i).join(' ') : lab; l2 = i ? words.slice(i).join(' ') : ''; }
+    if (img.complete && img.naturalWidth) { if (lg) c.drawImage(img, 34, h / 2 - 48, 96, 96); else c.drawImage(img, 50, h / 2 - 36, 72, 72); }
+    c.fillStyle = bare ? ink : on ? '#ffffff' : '#e6eefb'; c.shadowColor = bare && on ? 'rgba(255,255,255,.35)' : on ? 'rgba(120,255,235,.8)' : 'rgba(0,8,24,.85)'; c.shadowBlur = bare && on ? 2 : on ? 14 : 8; c.font = (on ? '700' : '600') + ' 44px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.textBaseline = 'middle';
+    const TX = lg ? 150 : 164, lab = tr('features', f.id, 'label', f.label), words = lab.split(' '); let l1 = lab, l2 = '';
+    if (c.measureText(lab).width > 310) { let i = words.length - 1; while (i > 0 && c.measureText(words.slice(0, i).join(' ')).width > 310) i--; l1 = i ? words.slice(0, i).join(' ') : lab; l2 = i ? words.slice(i).join(' ') : ''; }
     // parole lunghe (tedesco, francese): il testo si rimpicciolisce finché sta nel pezzo
-    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 330) { fs -= 2; c.font = `${on ? 700 : 600} ${fs}px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif`; }
-    if (l2) { c.fillText(l1, 150, h / 2 - 24); c.fillText(l2, 150, h / 2 + 26); } else c.fillText(l1, 150, h / 2);
+    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 310) { fs -= 2; c.font = `${on ? 700 : 600} ${fs}px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif`; }
+    if (l2) { c.fillText(l1, TX, h / 2 - 24); c.fillText(l2, TX, h / 2 + 26); } else c.fillText(l1, TX, h / 2);
   }
   img.onload = () => { draw(tex.image.getContext('2d')); tex.needsUpdate = true; };
   return tex;

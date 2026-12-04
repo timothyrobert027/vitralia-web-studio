@@ -543,7 +543,8 @@ body:not([data-st="PORTAL"]) #skip{display:none}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 22px rgba(63,224,204,.35),0 6px 16px -6px rgba(0,10,30,.5)}
 .chips>.chip{position:relative;z-index:1}
 /* durante il viaggio la voce di partenza e quella di arrivo lasciano vedere la capsula */
-.chip.lg-moving{background:none!important;border-color:transparent!important;box-shadow:none!important;transition:none!important}
+.chip.lg-moving{background:none!important;border-color:transparent!important;box-shadow:none!important;color:#f4f8ff!important;text-shadow:0 1px 3px rgba(0,8,24,.5)!important;transition:none!important}
+.chips>.chip{transition:transform .45s var(--lg-spring),background-color .26s ease,border-color .26s ease,box-shadow .26s ease,color .22s ease .04s}
 .chips,.langs{position:relative}
 /* tocco liquido: un bagliore di lente che nasce sotto il dito */
 .lg-press{background-image:radial-gradient(circle at var(--px,50%) var(--py,50%),rgba(255,255,255,.34),rgba(255,255,255,0) 62%)!important;animation:lgPress .5s ease-out}

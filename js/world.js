@@ -444,16 +444,16 @@ export function buildLab(scene, mats, data, mobile) {
     edge.onBeforeRender = () => { const t = performance.now() / 1000; holo.rotation.y = t * 0.45; holo.position.y = 2.05 + Math.sin(t * 1.1) * 0.04; };
     const stand = add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.9, 48), chrome), 0, 0.76, -1.8); stand.castShadow = true;
   }
-  // luci: una per reparto con il suo colore, una bianca nell'atrio
+  // luci: una per reparto, calda come un ambiente vero (il colore del reparto resta negli archi), una calda nell'atrio
   const lights = {};
   for (const [k, d] of Object.entries(DEPTS)) {
-    const mid = (d.phi[0] + d.phi[1]) / 2, l = new THREE.PointLight(d.color, mobile ? 40 : 55, 26, 2); l.position.copy(polar(11, mid, 5.2)); lab.add(l); lights[k] = l;
+    const mid = (d.phi[0] + d.phi[1]) / 2, l = new THREE.PointLight(d.color.clone().lerp(new THREE.Color(0xffe4c4), 0.5), mobile ? 40 : 55, 26, 2); l.position.copy(polar(11, mid, 5.2)); lab.add(l); lights[k] = l;
     const arc = new THREE.Mesh(new THREE.TorusGeometry(R_LAB - 0.5, 0.035, 8, 64, rad(d.phi[1] - d.phi[0])), new THREE.MeshBasicMaterial({ color: d.color.clone().multiplyScalar(2.4), toneMapped: false }));
     arc.rotation.x = -Math.PI / 2; arc.rotation.z = -rad(d.phi[1]); arc.position.y = H_FACADE + 0.1; lab.add(arc); d.arc = arc;
   }
   for (const k of ['start', 'business']) { const d = DEPTS[k], rg = new THREE.Mesh(new THREE.RingGeometry(8.4, 15.9, 72, 1, -rad(d.phi[1] - 3), rad(d.phi[1] - d.phi[0] - 6)), mats.carpet); rg.rotation.x = -Math.PI / 2; rg.position.y = 0.315; rg.receiveShadow = true; lab.add(rg); }
   { const d = DEPTS.custom, rug = new THREE.Mesh(new THREE.CircleGeometry(3.3, 64), mats.carpet); rug.rotation.x = -Math.PI / 2; rug.position.copy(polar(11, (d.phi[0] + d.phi[1]) / 2, 0.315)); rug.receiveShadow = true; lab.add(rug); }
-  const lobbyLight = new THREE.PointLight(0xeaf2ff, mobile ? 12 : 22, 18, 2); lobbyLight.position.set(0, 5.4, 0); lab.add(lobbyLight);
+  const lobbyLight = new THREE.PointLight(0xffe9cf, mobile ? 16 : 24, 18, 2); lobbyLight.position.set(0, 5.4, 0); lab.add(lobbyLight);
   // piante, poche
   const leafG = (() => { const g = new THREE.SphereGeometry(0.5, 10, 6); g.scale(0.15, 0.014, 0.5); g.translate(0, 0, 0.5); return g; })();
   const plant = (x, z, seed) => {
