@@ -537,23 +537,25 @@ body.exploring #lead,body.exploring #direct{visibility:hidden!important}
 body:not([data-st="PORTAL"]) #skip{display:none}
 @media (max-width:560px){.langs:not(.open) button[aria-pressed="false"]{display:none}.langs:not(.open) button[aria-pressed="true"]::after{content:' ▾';opacity:.7}}
 
-/* ---------- Liquid Glass in movimento: la goccia che viaggia tra le scelte (js/liquid.js) ---------- */
-.lg-drop{position:absolute;z-index:3;overflow:hidden;border-radius:999px;pointer-events:none;
-  /* niente sfocatura dello sfondo: sopra la scena 3D costa troppo sui telefoni. La goccia è un vetro pieno che copre ciò che sta sotto e lo mostra ingrandito */
-  background:radial-gradient(130% 100% at 50% -10%,rgba(150,190,230,.5),rgba(52,74,104,.97) 46%,rgba(26,40,62,.98));
-  box-shadow:0 12px 28px -8px rgba(0,8,30,.7),0 0 0 .5px rgba(255,255,255,.35),inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(255,255,255,.3),inset 0 -10px 18px -12px rgba(120,220,255,.5)}
-.lg-drop .lg-in{position:absolute;margin:0;box-sizing:border-box;pointer-events:none}
-.lg-drop .lg-ghost{background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:#fff!important;font-weight:600!important;text-shadow:0 1px 2px rgba(0,6,20,.6)!important;animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
-.lg-drop .lg-ghost::after{content:none!important}
-/* il bordo: un filo d'iride, come la luce che attraversa un prisma */
-.lg-drop .lg-rim{position:absolute;inset:0;border-radius:inherit;padding:2.2px;
-  background:conic-gradient(from 200deg,rgba(255,80,120,.95),rgba(255,210,90,.9),rgba(120,255,170,.9),rgba(70,200,255,.95),rgba(150,110,255,.95),rgba(255,80,120,.95));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
-  opacity:.9}
-.lg-drop::after{content:'';position:absolute;left:14%;right:14%;top:2px;height:26%;border-radius:999px;background:linear-gradient(rgba(255,255,255,.26),rgba(255,255,255,0));pointer-events:none}
-/* mentre la goccia è in viaggio, la voce di arrivo e quella di partenza restano spente: la scelta "è" la goccia */
-.lg-leaving,.lg-arriving{transition:none!important}
+/* ---------- Liquid Glass in movimento: la capsula che scivola tra le scelte (js/liquid.js) ---------- */
+.lg-drop{position:absolute;z-index:0;border-radius:999px;pointer-events:none;will-change:transform;
+  background:linear-gradient(180deg,rgba(127,240,224,.78),rgba(63,224,204,.62));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 22px rgba(63,224,204,.35),0 6px 16px -6px rgba(0,10,30,.5)}
+.chips>.chip{position:relative;z-index:1}
+/* durante il viaggio la voce di partenza e quella di arrivo lasciano vedere la capsula */
+.chip.lg-moving{background:none!important;border-color:transparent!important;box-shadow:none!important;transition:none!important}
 .chips,.langs{position:relative}
 /* tocco liquido: un bagliore di lente che nasce sotto il dito */
 .lg-press{background-image:radial-gradient(circle at var(--px,50%) var(--py,50%),rgba(255,255,255,.34),rgba(255,255,255,0) 62%)!important;animation:lgPress .5s ease-out}
 @keyframes lgPress{0%{background-size:20% 60%;background-position:var(--px,50%) var(--py,50%);background-repeat:no-repeat}100%{background-size:340% 600%;background-position:var(--px,50%) var(--py,50%);background-repeat:no-repeat}}
+
+/* ---------- prestazioni: il vetro sfoca lo sfondo una volta sola ----------
+   I pulsanti dentro un pannello di vetro stanno già sopra uno sfondo sfocato: una seconda sfocatura per ciascuno
+   (7 scelte, campi, pulsanti) costringeva il telefono a ricalcolare la scena 3D molte volte per fotogramma. */
+.cfg-main .chip,.cfg-main .pill,.cfg-main .feat,.cfg-main .fld input,.cfg-main .fld textarea,#pass .pill,#pass .chip,#pass .fld input,#pass .fld textarea,.sheet .pill,.sheet .chip,.sheet .fld input,.sheet .fld textarea{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-color:rgba(255,255,255,.09)}
+.cfg-main .chip.on,#pass .chip.on,.sheet .chip.on{background-color:rgba(63,224,204,.55)}
+/* telefoni: sfocatura più leggera (si vede uguale su uno schermo piccolo, costa molto meno) */
+.q-light .cfg-main,.q-light #pass,.q-light .sheet{--lg-blur:14px}
+.q-light #dock,.q-light .langs,.q-light .pill{--lg-blur:10px}
+.cfg-main .chip.on,#pass .chip.on,.sheet .chip.on{background-color:rgba(127,240,224,.86);border-color:#a9fff2;color:#03191d;text-shadow:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 20px rgba(63,224,204,.4)}

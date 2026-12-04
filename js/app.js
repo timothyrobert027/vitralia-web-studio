@@ -54,7 +54,7 @@ const lite = store_.get('vitralia-lite') === BUILD;
 if (new URLSearchParams(location.search).has('lite')) { try { const u = new URL(location.href); u.searchParams.delete('lite'); history.replaceState(null, '', u); } catch (e) { /* resta l'indirizzo com'è */ } }
 // livello di qualità: dipende dalla scheda grafica, dai processori e dalla memoria del dispositivo
 const Q = detectQuality({ coarse: matchMedia('(pointer: coarse)').matches, forced: lite ? 'low' : new URLSearchParams(location.search).get('q') });
-const mobile = Q.light; // materiali e geometrie leggeri (telefoni e computer meno potenti)
+const mobile = Q.light; document.documentElement.classList.toggle('q-light', !!Q.light); // materiali e geometrie leggeri (telefoni e computer meno potenti)
 setTextureQuality(Q.tex === 'hd' ? 'base' : Q.tex); // le texture HD arrivano dopo l'avvio
 console.info(`[Vitralia] qualità: ${Q.tier} (${Q.why})`);
 
@@ -97,7 +97,7 @@ for (const b of document.querySelectorAll('.langs [data-lang]')) {
   if (b.dataset.lang === lang) b.addEventListener('click', () => b.parentElement.classList.toggle('open')); // in copertina il selettore è chiuso: un tocco lo apre
   b.addEventListener('click', () => { if (b.dataset.lang === lang) return; try { localStorage.setItem('vitralia-lang', b.dataset.lang); } catch (e) {} const u = new URL(location.href); u.searchParams.set('lang', b.dataset.lang);
     const host = b.parentElement, prev = host.querySelector('[aria-pressed="true"]'); if (prev) prev.setAttribute('aria-pressed', 'false');
-    liquidMove(host, prev, b, () => { b.setAttribute('aria-pressed', 'true'); setTimeout(() => { location.href = u.toString(); }, 140); }); }); // la goccia arriva sulla nuova lingua, poi la pagina cambia
+    liquidMove(host, prev, b, () => { b.setAttribute('aria-pressed', 'true'); setTimeout(() => { location.href = u.toString(); }, 340); }); }); // la goccia arriva sulla nuova lingua, poi la pagina cambia
 }
 const ROOMS_VISIBLE = new Set(['INITIAL', 'INTRO', 'PORTAL', 'LAB_EXTERIOR', 'FEATURE_SELECTION', 'PREVIEW_FLIGHT']);
  // utile per i test
@@ -203,7 +203,8 @@ function makeComposer() {
         gl_FragColor=vec4(c,1.);}` });
   composer.addPass(lens);
   // Liquid Glass vero: i pannelli dell'interfaccia sono lastre di vetro che piegano la scena dietro di loro
-  if (Q.tier !== 'low' && !new URLSearchParams(location.search).has('noglass')) { glassPass = new GlassPass({ max: mobile ? 18 : 22, light: mobile || Q.tier === 'medium' }); composer.addPass(glassPass); updateGlass = glassPanes(glassPass, () => panes3d()); }
+  const qs = new URLSearchParams(location.search); // telefoni: niente vetro calcolato nel motore 3D (troppo pesante a ogni fotogramma), resta il vetro del browser, uno per pannello
+  if (Q.tier !== 'low' && !qs.has('noglass') && (!Q.light || qs.has('glass'))) { glassPass = new GlassPass({ max: mobile ? 18 : 22, light: mobile || Q.tier === 'medium' }); composer.addPass(glassPass); updateGlass = glassPanes(glassPass, () => panes3d()); }
 }
 makeComposer();
 
