@@ -39,7 +39,10 @@ export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, re
   if (lab) {
     const seats = Object.values(lab.seats).flat(); for (const st of seats) st.g.updateMatrix();
     // scrivania con monitor: il fronte del modello guarda +z come le postazioni; piano a 0,72 m
+    // le texture generate di scrivania e sedia sono un mosaico di riflessi (sembrano cristallo): forma tenuta, materiali veri e opachi
+    const dress = (g, mat) => g.scene.traverse((o) => { if (o.isMesh) { o.material = mat; o.geometry.computeVertexNormals(); } });
     L.load('assets/models/desk2.glb', (g) => { const s = 0.92;
+      dress(g, new THREE.MeshStandardMaterial({ color: 0xdfe2e6, roughness: 0.5, metalness: 0.08, envMapIntensity: 0.8 })); // laminato chiaro satinato
       instances(g, lab.lab, seats.map((st) => st.g.matrix.clone().multiply(TRS(0, 0.68 * s, 0.02, 0, s))), 0.9);
       cropScreens((0.645 * 1.5) / 0.375);
       for (const st of seats) { for (const m of st.parts.desk.concat(st.parts.monitor)) m.visible = false;
@@ -47,6 +50,7 @@ export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, re
     }, undefined, () => {});
     // sedia: lo schienale verso chi guarda (la persona siede rivolta al monitor)
     L.load('assets/models/chair.glb', (g) => { const s = 0.56;
+      dress(g, new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.5 })); // rete e tessuto grafite
       instances(g, lab.lab, seats.map((st, i) => st.g.matrix.clone().multiply(TRS(0, 0.95 * s, st.person ? 0.62 : 0.74, Math.PI + (st.person ? 0 : ((i * 37) % 9 - 4) * 0.06), s))), 1.0);
       for (const im of lab.lab.children.slice(-1)) if (im.isInstancedMesh) { im.material.metalness = 0.25; im.material.roughness = 0.9; im.material.envMapIntensity = 0.45; } // rete e tessuto: niente riflessi a specchio
       for (const st of seats) for (const m of st.parts.chair) m.visible = false;

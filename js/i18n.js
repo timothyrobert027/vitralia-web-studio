@@ -45,7 +45,7 @@ const S = {
   enterV: { it: 'Entra nella V', fr: 'Entrez dans le V', de: 'Treten Sie ins V ein', es: 'Entra en la V' },
   chooseDept: { it: 'Scegli il tuo reparto.', fr: 'Choisissez votre département.', de: 'Wählen Sie Ihre Abteilung.', es: 'Elige tu departamento.' },
   yourFeatures: { it: 'Le tue funzionalità', fr: 'Vos fonctionnalités', de: 'Ihre Funktionen', es: 'Tus funcionalidades' },
-  chooseSeat: { it: 'Scegli la tua postazione.', fr: 'Choisissez votre poste.', de: 'Wählen Sie Ihren Arbeitsplatz.', es: 'Elige tu puesto.' },
+  chooseSeat: { it: 'Scegli una postazione libera (punto verde).', fr: 'Choisissez un poste libre (point vert).', de: 'Wählen Sie einen freien Platz (grüner Punkt).', es: 'Elige un puesto libre (punto verde).' },
   bookingOff: { it: 'Prenotazioni momentaneamente non disponibili.', fr: 'Réservations momentanément indisponibles.', de: 'Buchungen vorübergehend nicht verfügbar.', es: 'Reservas no disponibles por el momento.' },
   free: { it: 'Libera', fr: 'Libre', de: 'Frei', es: 'Libre' },
   occupied: { it: 'Occupata', fr: 'Occupé', de: 'Belegt', es: 'Ocupado' },
@@ -257,6 +257,12 @@ Object.assign(S, {
   siteCount: { it: 'Il tuo sito ha {n} pezzi', fr: 'Votre site a {n} éléments', de: 'Ihre Website hat {n} Elemente', es: 'Tu sitio tiene {n} piezas' },
   siteCount1: { it: 'Il tuo sito ha 1 pezzo', fr: 'Votre site a 1 élément', de: 'Ihre Website hat 1 Element', es: 'Tu sitio tiene 1 pieza' },
   roomStep: { it: 'Sala {i} di {n}', fr: 'Salle {i} sur {n}', de: 'Raum {i} von {n}', es: 'Sala {i} de {n}' },
+  nudgeTap: { it: 'Tocca qui per continuare', fr: 'Touchez ici pour continuer', de: 'Hier tippen, um weiterzumachen', es: 'Toca aquí para continuar' },
+  nudgeChip: { it: 'Tocca il tipo della tua attività', fr: 'Touchez le type de votre activité', de: 'Tippen Sie auf Ihre Branche', es: 'Toca el tipo de tu negocio' },
+  needSector: { it: 'Prima tocca il tipo della tua attività (va bene anche «Altro»).', fr: 'Touchez d’abord le type de votre activité (« Autre » convient aussi).', de: 'Tippen Sie zuerst auf Ihre Branche («Andere» geht auch).', es: 'Primero toca el tipo de tu negocio (también vale «Otro»).' },
+  seatTaken: { it: 'Questa postazione è già occupata. Scegline una con il punto verde.', fr: 'Ce poste est déjà occupé. Choisissez-en un avec le point vert.', de: 'Dieser Arbeitsplatz ist belegt. Wählen Sie einen mit grünem Punkt.', es: 'Este puesto ya está ocupado. Elige uno con el punto verde.' },
+  seatFreeS: { it: 'libera', fr: 'libre', de: 'frei', es: 'libre' },
+  seatBusyS: { it: 'occupata', fr: 'occupé', de: 'belegt', es: 'ocupado' },
   seeDepts: { it: 'Vedi tutti i reparti', fr: 'Voir tous les départements', de: 'Alle Abteilungen ansehen', es: 'Ver todos los departamentos' },
 });
 const INFO = {

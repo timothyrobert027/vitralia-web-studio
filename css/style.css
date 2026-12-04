@@ -590,3 +590,19 @@ body:not([data-st="PORTAL"]) #skip{display:none}
 .fdet .pill{padding:7px 12px;font-size:15px;white-space:nowrap}
 .room-foot .count{font-size:15px;color:#cfdcf0}
 .lg-gl #cfg[data-mode="welcome"] .cfg-acts .btn{background:linear-gradient(160deg,#a9fff2,#3fe0cc);color:#03191d}
+
+/* guida gentile: il prossimo passo respira di luce e una nuvoletta dice dove toccare */
+.nudge{animation:nudge 1.6s ease-in-out infinite!important;position:relative}
+@keyframes nudge{0%,100%{box-shadow:0 0 0 0 rgba(127,240,224,.0),0 0 18px rgba(63,224,204,.35)}50%{box-shadow:0 0 0 8px rgba(127,240,224,.28),0 0 32px rgba(63,224,204,.7)}}
+.chips.nudge{border-radius:18px}
+#nudge{position:fixed;z-index:30;left:0;top:0;transform:translate(-50%,-100%) translateY(6px);padding:9px 14px;border-radius:14px;background:#effffc;color:#03191d;font-size:16px;font-weight:600;white-space:nowrap;max-width:calc(100vw - 24px);box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .35s,transform .35s}
+#nudge::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#effffc}
+#nudge.below{transform:translate(-50%,0) translateY(-6px)}#nudge.below::after{bottom:auto;top:-7px;border-top:0;border-bottom:7px solid #effffc}
+#nudge.on{opacity:1;transform:translate(-50%,-100%);animation:bob 1.6s ease-in-out infinite}#nudge.on.below{transform:translate(-50%,0)}
+@keyframes bob{50%{margin-top:-4px}}
+.btn.wait{opacity:.6}
+.chips.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+#cfg .err.need{margin:8px 0 0;color:#ffcf8a;font-size:16px;min-height:0}#cfg .err.need:empty{display:none}
+#dock .opt small{margin-left:5px;font-size:13px;opacity:.75}
+@media (prefers-reduced-motion:reduce){.nudge,#nudge.on{animation:none!important}}

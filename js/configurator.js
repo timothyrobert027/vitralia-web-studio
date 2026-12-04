@@ -103,7 +103,8 @@ export function configurator(opts) {
       body.innerHTML = `<h2>${t('q1')}</h2><p class="cfg-sub">${t('q1sub')}</p>
         <div class="chips">${cfg.sectors.map((s, i) => `<button type="button" class="chip${st.sector === s ? ' on' : ''}" style="--i:${i}" data-sector="${esc(s)}">${esc(tr('sectors', s, 'label', s))}</button>`).join('')}</div>
         <label class="fld"><span>${t('bizName')}</span><input id="cfgBiz" type="text" maxlength="60" autocomplete="organization" placeholder="${esc(t('bizPh'))}" value="${esc(st.business)}"></label>
-        <div class="cfg-acts"><button class="btn" type="button" data-room="0" ${st.sector ? '' : 'disabled'}><span class="t"><span>${t('visit')}</span><small>${t('visitSub', { n: ORDER.length })}</small></span></button></div>`;
+        <p class="err need" role="alert"></p>
+        <div class="cfg-acts"><button class="btn${st.sector ? '' : ' wait'}" type="button" data-room="0"><span class="t"><span>${t('visit')}</span><small>${t('visitSub', { n: ORDER.length })}</small></span></button></div>`;
     } else if (st.mode === 'room') {
       const k = ORDER[st.room], list = F.filter((f) => f.pkg === k), last = st.room === ORDER.length - 1;
       steps.innerHTML = ORDER.map((x, i) => `<button type="button" class="dot${i === st.room ? ' on' : ''}${i < st.room ? ' done' : ''}" data-room="${i}" aria-label="${esc(tr('rooms', x, 'name', ROOM[x].name))}"></button>`).join('');
@@ -158,10 +159,13 @@ export function configurator(opts) {
     if (b.dataset.sector) { st.sector = b.dataset.sector; // si aggiorna solo ciò che cambia: ridisegnare tutto farebbe sparire il vetro per un istante
       const host = b.parentElement, prev = host.querySelector('.chip.on'); if (prev === b) return; if (prev) prev.classList.remove('on');
       liquidMove(host, prev, b, () => { for (const c of root.querySelectorAll('.chip[data-sector]')) c.classList.toggle('on', c.dataset.sector === st.sector && !c.classList.contains('lg-ghost')); }); // la goccia di vetro viaggia dalla scelta precedente alla nuova
-      const go = root.querySelector('.cfg-acts [data-room="0"]'); if (go) go.disabled = false; return; }
+      const go = root.querySelector('.cfg-acts [data-room="0"]'); if (go) go.classList.remove('wait'); const n = root.querySelector('.need'); if (n) n.textContent = ''; return; }
     if (b.dataset.welcome !== undefined) { go('intro'); return; }
     if (b.dataset.f) { toggle(b.dataset.f, true); return; }
-    if (b.dataset.room !== undefined) { go('room', +b.dataset.room); return; }
+    if (b.dataset.room !== undefined) {
+      // nessun pulsante muto: se manca l'attività lo si dice, e si indicano le scelte
+      if (st.mode === 'intro' && !st.sector) { const n = root.querySelector('.need'); n.textContent = t('needSector'); const c = root.querySelector('.chips'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); return; }
+      go('room', +b.dataset.room); return; }
     if (b.dataset.final !== undefined) { go('final'); return; }
     if (b.dataset.dept) { onGo(b.dataset.dept, summary()); return; }
     if (b.classList.contains('cfg-skip')) { onSkip(); }

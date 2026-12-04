@@ -362,7 +362,7 @@ function dock(items) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'opt' + (it.cls ? ' ' + it.cls : ''); b.innerHTML = it.html;
     if (it.label) b.setAttribute('aria-label', it.label);
     if (it.disabled) b.setAttribute('aria-disabled', 'true');
-    b.addEventListener('click', () => { if (!it.disabled) it.on(); });
+    b.addEventListener('click', () => { if (!it.disabled) it.on(); else if (it.why) say(it.why, 3600); }); // anche una scelta non disponibile risponde, e dice perché
     if (it.hover) { for (const [ev, v] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) b.addEventListener(ev, () => it.hover(v)); }
     ui.dock.append(b);
   }
@@ -383,7 +383,34 @@ function pickAt(e) {
   return hit ? picks.find((p) => p.obj === hit.object) : null;
 }
 canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || explorer?.active) return; const p = pickAt(e); if (p !== hovered) { hovered?.hover?.(false); hovered = p; p?.hover?.(true); } canvas.style.cursor = p && !p.disabled ? 'pointer' : ''; });
-canvas.addEventListener('click', (e) => { if (explorer?.active) return; const p = pickAt(e); if (p && !p.disabled) p.on(); else if (store.state === 'INTRO') enter(); });
+canvas.addEventListener('click', (e) => { if (explorer?.active) return; const p = pickAt(e); if (p && !p.disabled) p.on(); else if (p?.why) say(p.why, 3600); else if (store.state === 'INTRO') enter(); });
+
+// ---------- guida gentile: nessuno resta bloccato ----------
+// se per qualche secondo non succede niente, il prossimo passo si illumina e una nuvoletta dice dove toccare.
+// Vale per tutto il percorso, dalla copertina al pagamento: basta seguire la luce.
+{ const NUDGE = [ // dal più vicino alla fine al più vicino all'inizio: vince il primo visibile
+    ['#payGo'], ['#pass.on #go'], ['#cfg .cfg-acts.book .btn'], ['[data-welcome]'],
+    ['#cfg[data-mode="intro"] .chips', 'nudgeChip', () => !document.querySelector('#cfg .chip.on')], ['#cfg[data-mode="intro"] .cfg-acts [data-room="0"]'],
+    ['#cfg[data-mode="room"] .room-foot .nav .btn:last-child'],
+    ['#dock .hot'], ['#dock .opt:not(.busy):not(.back)'],
+  ];
+  const bubble = document.createElement('div'); bubble.id = 'nudge'; bubble.setAttribute('aria-hidden', 'true'); document.body.append(bubble);
+  const shown = (el) => { if (!el || !el.getClientRects().length) return false; const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || r.width < 8) return false;
+    for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity < 0.5 || e.hidden) return false; } return true; };
+  let idleAt = performance.now(), cur = null;
+  const clear = () => { idleAt = performance.now(); if (cur) cur.classList.remove('nudge'); cur = null; bubble.classList.remove('on'); };
+  for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, clear, { passive: true, capture: true });
+  setInterval(() => {
+    if (rig.busy || performance.now() - idleAt < (cur ? 0 : 7000)) return; // mai mentre la camera vola: si guarda il film
+    let el = null, key = 'nudgeTap';
+    for (const [sel, k, ok] of NUDGE) { const c = document.querySelector(sel); if (shown(c) && (!ok || ok())) { el = c; key = k || 'nudgeTap'; break; } }
+    if (el !== cur) { if (cur) cur.classList.remove('nudge'); cur = el; if (el) el.classList.add('nudge'); }
+    if (!el) { bubble.classList.remove('on'); return; }
+    const r = el.getBoundingClientRect(); bubble.textContent = t(key);
+    const above = r.top > 70; bubble.style.left = `${Math.min(innerWidth - 12, Math.max(12, r.left + r.width / 2))}px`; bubble.style.top = `${above ? r.top - 12 : r.bottom + 12}px`;
+    bubble.classList.toggle('below', !above); bubble.classList.add('on');
+  }, 500);
+}
 
 const tagAt = (world, title, sub) => { ui.tag.querySelector('b').textContent = title; ui.tag.querySelector('span').textContent = sub || ''; ui.tag._w = world; ui.tag.style.opacity = world ? 1 : 0; };
 function placeTag() {
@@ -671,12 +698,12 @@ function seatsReady(k) {
   const list = lab.seats[k];
   const info = (s) => (s.slot.status === 'free' ? t('freeStart', { d: date(s.slot.start) }) : t('occupied'));
   const items = list.map((s) => ({
-    html: `<span class="dot"></span>${s.slot.id}`, cls: s.slot.status === 'free' && !bookingOff ? '' : 'busy', disabled: s.slot.status !== 'free' || bookingOff,
+    html: `<span class="dot"></span>${s.slot.id} <small>${s.slot.status === 'free' ? t('seatFreeS') : t('seatBusyS')}</small>`, cls: s.slot.status === 'free' && !bookingOff ? '' : 'busy', disabled: s.slot.status !== 'free' || bookingOff, why: bookingOff ? t('bookingOff') : t('seatTaken'),
     label: `${t('seat')} ${s.slot.id}: ${info(s)}`, on: () => chooseSeat(s), hover: (v) => hoverSeat(s, v, info(s)),
   }));
   items.push({ html: t('departments'), cls: 'back', on: backToLobby });
   dock(items);
-  picks = list.map((s) => ({ obj: s.hit, disabled: s.slot.status !== 'free' || bookingOff, on: () => chooseSeat(s), hover: (v) => hoverSeat(s, v, info(s)) }));
+  picks = list.map((s) => ({ obj: s.hit, disabled: s.slot.status !== 'free' || bookingOff, why: bookingOff ? t('bookingOff') : t('seatTaken'), on: () => chooseSeat(s), hover: (v) => hoverSeat(s, v, info(s)) }));
 }
 function hoverSeat(s, on, info) { seatFocus = on ? s : null; s.badge.scale.setScalar(on ? 1.25 : 1); if (on) tagAt(s.g.localToWorld(new THREE.Vector3(0, 2.35, 0)), '', info); else tagAt(null); }
 let seatScreenOld = null, seatActive = null;
