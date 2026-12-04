@@ -1001,11 +1001,11 @@ function frame() {
   if (now - fpsT > 1.2) { // velocità misurata sul fotogramma "tipico" (mediana): un singolo intoppo non deve far credere che il dispositivo sia lento
     frameDts.sort((a, b) => a - b); const fps = 1 / Math.max(1e-3, frameDts[frameDts.length >> 1] || 0.016); frames = 0; fpsT = now; frameDts.length = 0;
     // se il dispositivo fatica: prima si spegne il bagliore, poi si abbassa la risoluzione ma mai sotto quella nativa (sotto i testi diventano illeggibili)
-    const dprFloor = Math.min(1, devicePixelRatio || 1);
+    const dprFloor = Math.min(dprTarget, Q.light && (devicePixelRatio || 1) >= 2 ? 2 : 1, devicePixelRatio || 1); // telefoni: mai sotto 2x, altrimenti tutto (testi compresi) diventa sfocato
     if (fps >= 30) slowCount = 0; // il bagliore si spegne solo se la lentezza dura due misure di fila
     if (fps < 30 && bloom.enabled && ++slowCount > 1) { bloom.enabled = false; slowCount = 0; }
     else if (fps < 30 && dpr > dprFloor) { dpr = Math.max(dprFloor, dpr * 0.85); renderer.setPixelRatio(dpr); resize(); fastCount = 0; }
-    else if (fps > 56 && dpr < dprTarget - 0.01 && !rig.move && ++fastCount > 2) { // la nitidezza risale solo a camera ferma: il ridimensionamento non cade mai in mezzo a un movimento
+    else if (fps > 50 && dpr < dprTarget - 0.01 && !rig.move && ++fastCount > 2) { // la nitidezza risale solo a camera ferma: il ridimensionamento non cade mai in mezzo a un movimento
       dpr = Math.min(dprTarget, dpr * 1.12); renderer.setPixelRatio(dpr); resize(); fastCount = 0; } } // se c'è margine, la nitidezza risale
   requestAnimationFrame(frame);
 }
