@@ -135,6 +135,7 @@ renderer.setSize(innerWidth, innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = Q.shadows > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+if (Q.light && Q.shadows) { renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; } // telefoni: ombre vere (danno profondità al laboratorio), ma ricalcolate solo qualche volta al secondo, non a ogni fotogramma
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); goLite('La grafica 3D si è interrotta.', 'contesto perso (memoria?) in ' + store.state); });
 // se un effetto non si compila su questa scheda grafica, si riparte nella versione leggera (una sola volta)
 function goLite(why, detail) {
@@ -406,8 +407,8 @@ function warmCompile() {
 }
 // coda di preparazione: le texture salgono sulla scheda grafica una per fotogramma, invece che tutte insieme (un blocco visibile)
 const warmQ = [], warmSeen = new Set(), TEXK = ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
-function queueTextures(root) {
-  root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of TEXK) { const t = m && m[k]; if (t && t.image && !warmSeen.has(t) && (t.image.complete !== false) && (t.image.width || t.image.videoWidth)) { warmSeen.add(t); warmQ.push(t); } } });
+function queueTextures(root) { // solo ciò che si vede: le tessere accese e i pezzi nascosti salgono quando servono
+  root.traverseVisible((o) => { for (const m of [].concat(o.material || [])) for (const k of TEXK) { const t = m && m[k]; if (t && t.image && !warmSeen.has(t) && (t.image.complete !== false) && (t.image.width || t.image.videoWidth)) { warmSeen.add(t); warmQ.push(t); } } });
 }
 texArrived = (tex, cb) => warmQ.unshift({ up: () => { tex.needsUpdate = true; try { renderer.initTexture(tex); } catch (e) { /* si caricherà al primo uso */ } if (cb) cb(tex); } });
 function warmStep() { // al massimo ~4 ms per fotogramma, almeno un pezzo: sui dispositivi veloci la coda si svuota prima
@@ -419,6 +420,13 @@ function warmStep() { // al massimo ~4 ms per fotogramma, almeno un pezzo: sui d
   } while (performance.now() - t0 < 4);
 }
 // modelli 3D appena scaricati: prima si preparano shader e texture, poi compaiono (così l'arrivo al laboratorio non scatta)
+// telefoni: le immagini dentro i modelli 3D (scrivanie, sedie, piante) scendono a 1024 px: da vicino non si nota, in memoria pesano un quarto
+function shrinkTextures(root) {
+  root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of TEXK) { const t = m && m[k], im = t && t.image;
+    if (!im || t.userData.shrunk || !(im.width > 1024 || im.height > 1024)) continue;
+    try { const f = 1024 / Math.max(im.width, im.height), c = document.createElement('canvas'); c.width = Math.round(im.width * f); c.height = Math.round(im.height * f);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.userData.shrunk = true; t.needsUpdate = true; } catch (e) { /* resta com'è */ } } });
+}
 function ready(root, done, instanced = false) {
   try {
     const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
@@ -427,7 +435,7 @@ function ready(root, done, instanced = false) {
       const all = new THREE.Group(); all.children.push(root, tmp); // solo un contenitore per la preparazione: non sposta il modello
       if (renderer.compileAsync) renderer.compileAsync(all, cam, scene).catch(() => {}); else renderer.compile(all, cam, scene);
     } finally { renderer.setRenderTarget(rt); }
-    queueTextures(root);
+    if (Q.light) shrinkTextures(root); queueTextures(root);
   } catch (e) { /* solo un'ottimizzazione */ }
   warmQ.push(done);
 }
@@ -948,7 +956,7 @@ explorer = makeExplorer({ cam, canvas, floorY: LAB.y + 0.31, center: LAB, radius
   $('#giftClose').addEventListener('click', () => { $('#giftOv').hidden = true; }); $('#giftOv').addEventListener('click', (e) => { if (e.target.id === 'giftOv') $('#giftOv').hidden = true; });
   sync(); }
 const tmpC = new THREE.Color();
-let firstFrame = false, fastCount = 0;
+let firstFrame = false, fastCount = 0, shadowT = -9;
 let last = performance.now() / 1000, frames = 0, fpsT = last, slowCount = 0, frameT0 = last; const frameDts = [];
 function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now;
@@ -992,6 +1000,7 @@ function frame() {
   }
   warmStep();
   people.tick(dt, lab.lab.visible);
+  if (!renderer.shadowMap.autoUpdate && lab.lab.visible && now - shadowT > 0.3) { renderer.shadowMap.needsUpdate = true; shadowT = now; }
   rooms.tick(dt, now); if (tunnel.visible) tunnel.userData.uniforms.time.value = now; lens.uniforms.time.value = now; tickLaunch(now); space.stars.position.copy(cam.position); // il cielo è infinitamente lontano dust.material.uniforms.cam.value.copy(cam.position); dust.material.uniforms.off.value += dt * (store.state === 'ORBIT' ? 6 : 0);
   if (ui.tag._w) placeTag();
   { // dentro il laboratorio: pavimento a specchio acceso e messa a fuoco da obiettivo (sfocatura morbida ai bordi)

@@ -157,7 +157,7 @@ export function makeMaterials(mobile) {
 // ---------- cielo: stelle, Terra con atmosfera, orbita e sito ----------
 export function buildSpace(scene, mobile) {
   // il cielo: panorama a 360° con la Via Lattea (segue la camera, quindi è sempre "infinitamente" lontano)
-  const sky = photoTex('sky', mobile); sky.wrapT = THREE.ClampToEdgeWrapping;
+  const sky = photoTex('sky', mobile); sky.wrapT = THREE.ClampToEdgeWrapping; if (mobile) { sky.generateMipmaps = false; sky.minFilter = THREE.LinearFilter; } // telefono: il cielo occupa sempre lo sfondo intero, i livelli ridotti non servono (un quarto di memoria in meno)
   const stars = new THREE.Mesh(new THREE.SphereGeometry(9500, 64, 32), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, color: 0xd8d8d8 }));
   stars.renderOrder = -10; stars.frustumCulled = false; scene.add(stars);
 

@@ -21,6 +21,7 @@ const polar = (r, deg, y = 0) => new THREE.Vector3(r * Math.cos(rad(deg)), y, r 
 const midOf = (k) => (DEPTS[k].phi[0] + DEPTS[k].phi[1]) / 2;
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const TW = 1.5, TH = 0.74;
+const TK = typeof document !== 'undefined' && document.documentElement.classList.contains('q-light') ? 2 : 3; // nitidezza dei titoli delle sale (telefono: 2x, basta e pesa meno della metà)
 
 // icona SVG -> immagine, disegnata sul canvas quando è pronta
 function iconImg(id, color) {
@@ -48,7 +49,7 @@ const FILL = false; // con il vetro vero il fondo della tessera lo dà la lastra
 function tileTexture(f, on, bare = false) {
   const ink = on ? '#02141a' : '#ffffff'; // scelta: testo scuro su vetro verde acqua, come il pulsante principale
   const img = iconImg(f.id, on ? ink : bare ? ink : '#cfe0f5');
-  const K = 3, tex = canvasTex(512 * K, 252 * K, (c) => draw(c)); tex.anisotropy = 16; // tre volte la misura: il testo resta nitido anche da vicino
+  const K = document.documentElement.classList.contains('q-light') ? 2 : 3, tex = canvasTex(512 * K, 252 * K, (c) => draw(c)); tex.anisotropy = 16; // tre volte la misura: il testo resta nitido anche da vicino
   function draw(c) {
     const w = 512, h = 252, lg = bare; c.setTransform(K, 0, 0, K, 0, 0); c.clearRect(0, 0, w, h);
     if (!lg) glassTile(c, w, h, on); // senza il vetro calcolato (telefoni): la tessera è disegnata come i pulsanti di vetro dell'interfaccia
@@ -87,7 +88,7 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new RoundedBoxGeometry(3.6, 2.45, 0.06, 2, 0.16), 30), new THREE.LineBasicMaterial({ color: 0x7ff0e0, transparent: true, opacity: 0.55 })); edge.position.copy(slab.position); g.add(edge);
     const back = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.45), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(720, 490, (c) => smoked(c, 720, 490, 34, 0.135)) })); back.position.set(0, 2.05, 0.02); back.renderOrder = 2; back.visible = false; g.add(back);
     slab.userData.back = back; slab.userData.edge = edge; // quando il cartello è disegnato come vetro vero, lastra e bordo si nascondono (un solo strato)
-    const title = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.52), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(3072, 486, (c, w, h) => { c.scale(3, 3); h = 162;
+    const title = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.52), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(1024 * TK, 162 * TK, (c, w, h) => { c.scale(TK, TK); h = 162;
       c.textBaseline = 'middle'; c.font = '700 60px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.fillStyle = '#ffffff'; c.letterSpacing = '5px'; c.shadowColor = 'rgba(0,6,20,.95)'; c.shadowBlur = 14; c.shadowOffsetY = 2; c.fillText(tr('rooms', k, 'name', ROOMS[k].name).toUpperCase(), 10, 52);
       c.letterSpacing = '0px'; c.font = '500 40px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.fillStyle = '#a8f7ec'; c.fillText(tr('rooms', k, 'sub', ROOMS[k].sub), 12, 118);
     }) }));
