@@ -34,6 +34,7 @@ export function liquidPress(sel = '.pill,.chip,.btn,.lnk,.opt,.langs button,#dir
   if (reduce) return;
   addEventListener('pointerdown', (e) => {
     const b = e.target.closest && e.target.closest(sel); if (!b || b.disabled) return;
+    if (!b.classList.contains('lg-press') && getComputedStyle(b).animationName !== 'none') return; // chi ha già un'animazione d'entrata (le scelte): sostituirla la farebbe ripartire e il pulsante sparirebbe per un attimo
     const r = b.getBoundingClientRect(); b.style.setProperty('--px', ((e.clientX - r.left) / r.width) * 100 + '%'); b.style.setProperty('--py', ((e.clientY - r.top) / r.height) * 100 + '%');
     b.classList.remove('lg-press'); void b.offsetWidth; b.classList.add('lg-press'); setTimeout(() => b.classList.remove('lg-press'), 520);
   }, { passive: true });

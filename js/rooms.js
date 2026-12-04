@@ -31,15 +31,27 @@ function iconImg(id, color) {
 // bare: solo icona e testo, senza fondo né cornice (quando la tessera è disegnata come lastra di vetro vero)
 // fondo fumé: nero bluastro che sfuma verso i bordi (strati concentrici), senza un contorno netto
 function smoked(c, w, h, r, a = 0.105) { c.fillStyle = `rgba(4,9,20,${a})`; for (let i = 0; i < 8; i++) { const d = i * 0.6; c.beginPath(); c.roundRect(d, d, w - d * 2, h - d * 2, Math.max(4, r - d * 0.6)); c.fill(); } }
+// tessera di vetro come i pulsanti dell'interfaccia: spenta = vetro scuro traslucido con filo di luce; accesa = verde acqua pieno e lucido
+function glassTile(c, w, h, on) {
+  const x = 8, y = 8, W = w - 16, H = h - 16, r = H / 2; c.save();
+  c.shadowColor = on ? 'rgba(63,224,204,.55)' : 'rgba(0,6,20,.5)'; c.shadowBlur = on ? 26 : 14;
+  const g = c.createLinearGradient(0, y, 0, y + H);
+  if (on) { g.addColorStop(0, 'rgb(150,246,232)'); g.addColorStop(0.5, 'rgb(92,222,206)'); g.addColorStop(1, 'rgb(52,184,190)'); }
+  else { g.addColorStop(0, 'rgba(70,96,140,.62)'); g.addColorStop(0.5, 'rgba(26,40,72,.7)'); g.addColorStop(1, 'rgba(14,24,48,.78)'); }
+  c.fillStyle = g; c.beginPath(); c.roundRect(x, y, W, H, r); c.fill(); c.shadowBlur = 0;
+  c.beginPath(); c.roundRect(x, y, W, H, r); c.clip();
+  const hi = c.createLinearGradient(0, y, 0, y + H * 0.55); hi.addColorStop(0, on ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.2)'); hi.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = hi; c.beginPath(); c.ellipse(w / 2, y, W * 0.6, H * 0.5, 0, 0, Math.PI * 2); c.fill();
+  c.restore(); c.lineWidth = 2.5; c.strokeStyle = on ? 'rgba(220,255,250,.95)' : 'rgba(255,255,255,.38)'; c.beginPath(); c.roundRect(x + 1, y + 1, W - 2, H - 2, r - 1); c.stroke();
+}
 const FILL = false; // con il vetro vero il fondo della tessera lo dà la lastra (segue esattamente il suo contorno): la texture porta solo icona e testo
 function tileTexture(f, on, bare = false) {
-  const col = on ? '#3fe0cc' : 'rgba(200,220,245,.55)';
-  const ink = bare && on ? '#02141a' : '#ffffff'; // scelta: testo scuro su vetro verde acqua, come il pulsante principale
-  const img = iconImg(f.id, bare ? ink : on ? '#7ff0e0' : '#9fb4d0');
-  const K = bare ? 3 : 2, tex = canvasTex(512 * K, 252 * K, (c) => draw(c)); tex.anisotropy = 16; // tre volte la misura: il testo resta nitido anche da vicino
+  const ink = on ? '#02141a' : '#ffffff'; // scelta: testo scuro su vetro verde acqua, come il pulsante principale
+  const img = iconImg(f.id, on ? ink : bare ? ink : '#cfe0f5');
+  const K = 3, tex = canvasTex(512 * K, 252 * K, (c) => draw(c)); tex.anisotropy = 16; // tre volte la misura: il testo resta nitido anche da vicino
   function draw(c) {
     const w = 512, h = 252, lg = bare; c.setTransform(K, 0, 0, K, 0, 0); c.clearRect(0, 0, w, h);
-    if (!lg) { c.fillStyle = on ? 'rgba(14,60,70,.9)' : 'rgba(16,26,48,.86)'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 34); c.fill(); }
+    if (!lg) glassTile(c, w, h, on); // senza il vetro calcolato (telefoni): la tessera è disegnata come i pulsanti di vetro dell'interfaccia
     else if (FILL && !on) smoked(c, w, h, 34, 0.085);
     else if (FILL) { // scelta: lo stesso verde acqua pieno e lucido del pulsante principale
       const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgb(104,228,212)'); g.addColorStop(0.55, 'rgb(72,204,196)'); g.addColorStop(1, 'rgb(48,176,186)'); c.fillStyle = g; c.beginPath(); c.roundRect(0, 0, w, h, 38); c.fill();
@@ -47,13 +59,12 @@ function tileTexture(f, on, bare = false) {
       const hi = c.createLinearGradient(0, 0, 0, h * 0.5); hi.addColorStop(0, 'rgba(255,255,255,.42)'); hi.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = hi; c.beginPath(); c.ellipse(w / 2, 0, w * 0.62, h * 0.44, 0, 0, Math.PI * 2); c.fill(); // riflesso in alto
       const lo = c.createLinearGradient(0, h * 0.7, 0, h); lo.addColorStop(0, 'rgba(6,60,80,0)'); lo.addColorStop(1, 'rgba(6,60,80,.34)'); c.fillStyle = lo; c.fillRect(0, h * 0.7, w, h * 0.3); c.restore();
     } // scelta: verde acqua pieno come il pulsante principale (il testo sta sopra, il vetro aggiunge bordo e riflesso) // sotto il vetro vero: fondo fumé scuro con i bordi sfumati, così le scritte si leggono sempre e non si vede un secondo contorno
-    if (!lg) { c.lineWidth = on ? 5 : 3; c.strokeStyle = col; if (!on) c.setLineDash([14, 10]); c.shadowColor = '#3fe0cc'; c.shadowBlur = on ? 24 : 0; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 34); c.stroke(); c.setLineDash([]); c.shadowBlur = 0; }
     if (img.complete && img.naturalWidth) c.drawImage(img, 34, h / 2 - 48, 96, 96);
-    c.fillStyle = bare ? ink : on ? '#ffffff' : 'rgba(232,240,252,.9)'; c.shadowColor = bare && on ? 'rgba(255,255,255,.35)' : 'rgba(0,8,24,.85)'; c.shadowBlur = bare && on ? 2 : 10; c.font = (bare ? (on ? '700' : '600') : '500') + ' 44px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.textBaseline = 'middle';
+    c.fillStyle = on ? ink : bare ? ink : '#f2f7ff'; c.shadowColor = on ? 'rgba(255,255,255,.35)' : 'rgba(0,8,24,.85)'; c.shadowBlur = on ? 2 : 10; c.font = (on ? '700' : '600') + ' 44px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.textBaseline = 'middle';
     const lab = tr('features', f.id, 'label', f.label), words = lab.split(' '); let l1 = lab, l2 = '';
     if (c.measureText(lab).width > 330) { let i = words.length - 1; while (i > 0 && c.measureText(words.slice(0, i).join(' ')).width > 330) i--; l1 = i ? words.slice(0, i).join(' ') : lab; l2 = i ? words.slice(i).join(' ') : ''; }
     // parole lunghe (tedesco, francese): il testo si rimpicciolisce finché sta nel pezzo
-    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 330) { fs -= 2; c.font = `500 ${fs}px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif`; }
+    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 330) { fs -= 2; c.font = `${on ? 700 : 600} ${fs}px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif`; }
     if (l2) { c.fillText(l1, 150, h / 2 - 24); c.fillText(l2, 150, h / 2 + 26); } else c.fillText(l1, 150, h / 2);
   }
   img.onload = () => { draw(tex.image.getContext('2d')); tex.needsUpdate = true; };
