@@ -237,7 +237,7 @@ html,body{margin:0;height:100%;background:var(--night);color:var(--white);font:1
 /* domanda iniziale: lastra di vetro sospesa nell'atrio, come le postazioni delle sale */
 #cfg[data-mode="intro"]{top:50%;bottom:auto;left:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 32px));max-height:calc(100% - 120px);perspective:1100px}
 #cfg[data-mode="intro"]:not(.on){transform:translate(-50%,-46%)}
-#cfg[data-mode="intro"] .cfg-main,#cfg[data-mode="room"] .cfg-main{background:linear-gradient(160deg,rgba(40,90,120,.38),rgba(12,28,52,.55));border:1px solid rgba(127,240,224,.55);box-shadow:0 0 34px rgba(63,224,204,.28),inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 40px rgba(63,224,204,.08);border-radius:24px;animation:hover 6s ease-in-out infinite}
+#cfg[data-mode="intro"] .cfg-main,#cfg[data-mode="room"] .cfg-main,#cfg[data-mode="welcome"] .cfg-main{background:linear-gradient(160deg,rgba(40,90,120,.38),rgba(12,28,52,.55));border:1px solid rgba(127,240,224,.55);box-shadow:0 0 34px rgba(63,224,204,.28),inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 40px rgba(63,224,204,.08);border-radius:24px;animation:hover 6s ease-in-out infinite}
 #cfg[data-mode="intro"] .cfg-main{transform-origin:50% 100%}
 #cfg[data-mode="intro"] .cfg-body h2{text-transform:uppercase;letter-spacing:.12em;font-weight:500;font-size:clamp(19px,2.2vw,26px)}
 #cfg[data-mode="intro"] .cfg-steps:empty{display:none}
@@ -560,3 +560,33 @@ body:not([data-st="PORTAL"]) #skip{display:none}
 .q-light .cfg-main,.q-light #pass,.q-light .sheet{--lg-blur:14px}
 .q-light #dock,.q-light .langs,.q-light .pill{--lg-blur:10px}
 .cfg-main .chip.on,#pass .chip.on,.sheet .chip.on{background-color:rgba(127,240,224,.86);border-color:#a9fff2;color:#03191d;text-shadow:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 20px rgba(63,224,204,.4)}
+
+/* ---------- benvenuto nel laboratorio: come funziona e i reparti, senza prezzi ---------- */
+.pre-price #prices{display:none}
+#cfg[data-mode="welcome"]{grid-template-columns:1fr;width:min(640px,calc(100% - 24px));top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-height:46vh}
+#cfg[data-mode="welcome"] .cfg-preview,#cfg[data-mode="welcome"] .cfg-steps:empty{display:none}
+#cfg[data-mode="welcome"] .cfg-top{padding:0}
+#cfg[data-mode="welcome"] .cfg-main{max-height:46vh}
+#cfg[data-mode="welcome"] .cfg-body h2{margin-top:2px;letter-spacing:.06em;font-weight:500;font-size:clamp(20px,2.2vw,26px)}
+.wel-steps{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
+.wel-steps li{display:flex;gap:12px;align-items:flex-start;animation:rise .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*90ms)}
+.wel-steps i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:15px;color:#03191d;background:linear-gradient(160deg,#a9fff2,#3fe0cc);box-shadow:0 0 14px rgba(63,224,204,.45)}
+.wel-steps b{display:block;font-weight:500;font-size:16px;color:#fff}.wel-steps span{display:block;font-size:15px;line-height:1.4;color:#cfdcf0}
+.wel-h{margin:14px 0 8px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#7ff0e0}
+.wel-depts{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wel-depts li{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(160,230,255,.18)}
+.wel-depts b{display:block;font-weight:500;font-size:15px;color:#fff}.wel-depts span{display:block;font-size:15px;line-height:1.35;color:#cfdcf0}
+#cfg[data-mode="welcome"] .cfg-acts{position:sticky;bottom:-20px;margin:12px -22px -20px;padding:12px 22px 16px;background:linear-gradient(180deg,rgba(10,22,42,0),rgba(10,22,42,.92) 35%)}
+#cfg[data-mode="welcome"] .cfg-acts .btn{width:100%;justify-content:center}
+@media (max-width:860px){#cfg[data-mode="welcome"],#cfg[data-mode="welcome"] .cfg-main{max-height:42vh}#cfg[data-mode="welcome"] .cfg-acts{margin:10px -14px -16px;padding:10px 14px 12px}}
+/* sale: la scheda del pezzo toccato spiega cosa fa */
+.fdet-hint{margin:10px 0 0;font-size:15px;color:#dffbf6;opacity:.85}
+.fdet{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;margin-top:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(160,230,255,.2);animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.fdet.on{border-color:rgba(127,240,224,.6);box-shadow:0 0 18px rgba(63,224,204,.2)}
+.fdet .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(63,224,204,.14);border:1px solid rgba(127,240,224,.4)}
+.fdet .ic svg{width:22px;height:22px;fill:none;stroke:#7ff0e0;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fdet b{font-weight:500;font-size:16px;color:#fff}.fdet em{margin-left:8px;font-style:normal;font-size:15px;color:#7ff0e0}
+.fdet p{margin:4px 0 0;font-size:15px;line-height:1.4;color:#d6e2f3}
+.fdet .pill{padding:7px 12px;font-size:15px;white-space:nowrap}
+.room-foot .count{font-size:15px;color:#cfdcf0}
+.lg-gl #cfg[data-mode="welcome"] .cfg-acts .btn{background:linear-gradient(160deg,#a9fff2,#3fe0cc);color:#03191d}

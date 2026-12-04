@@ -228,7 +228,7 @@ let glass3d = null, overlayOn = false; // raccolte al primo fotogramma, quando l
 const _g = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _gn = new THREE.Vector3(), _gp = new THREE.Vector3();
 function panes3d() {
   if (!glass3d) { glass3d = []; lab.lab.traverse((o) => { if (o.userData.glass) glass3d.push(o); }); }
-  const out = []; const here = lab.lab.visible && cam.position.distanceTo(LAB) <= R_LAB + 1;
+  const out = []; const here = lab.lab.visible && cam.position.distanceTo(LAB) <= R_LAB + 1 && !cardsShown; // con le schede dei reparti in scena le lavagne delle sale restano sullo sfondo, senza vetro sopra
   for (const o of glass3d) { if (!here) break;
     const G = o.userData.glass; let vis = true; for (let a = o.parent; a; a = a.parent) if (!a.visible) { vis = false; break; } if (!vis) continue;
     o.getWorldPosition(_gp); _gn.set(0, 0, 1).transformDirection(o.matrixWorld); if (_gn.dot(_gp.clone().sub(cam.position).normalize()) > -0.86) continue; // solo quasi di fronte
@@ -542,8 +542,8 @@ function direct() {
   skip(true); picks = []; dock(null); say(null); glowLab = false; canvas.style.cursor = '';
   store.go('FEATURE_SELECTION');
   rig.set(P(L(0, 2.9, R_LAB + 5), L(0, 1.9, 2.0), 50));
-  rig.fly(LOBBY(), { dur: 1.8, onDone: () => conf.open(true) });
-  showCards(false);
+  rig.fly(WELCOME(), { dur: 1.8, onDone: () => conf.open(true) });
+  showCards(true);
 }
 store.on((st) => { if (st === 'LAB_EXTERIOR') store_.set('vitralia-seen', '1'); document.body.dataset.st = st; if (st !== 'INTRO') document.body.classList.remove('intro-ui'); });
 document.body.dataset.st = store.state; $('#direct').addEventListener('click', direct);
@@ -583,20 +583,38 @@ let ty = 0; addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; }
 addEventListener('touchmove', (e) => { if (ty - e.touches[0].clientY > 30) { if (store.state === 'INTRO') enter(); else if (store.state === 'LAB_EXTERIOR') enterLab(e.timeStamp); } }, { passive: true });
 
 // 4 - i quattro reparti
-const LOBBY = () => P(L(0, 2.25, 8.4), L(0, 1.7, 2.0), 50);
+const portraitNow = () => innerWidth / innerHeight < 1;
+// in verticale i reparti stanno su due file (2×2), così entrano tutti nello schermo; la camera arretra quanto serve
+const PORTRAIT_GRID = { top: 4.2, h: 3.7, half: 1.65, z: 2.4 };
+const gridPose = () => { const a = innerWidth / innerHeight, tv = Math.tan(THREE.MathUtils.degToRad(25)), G = PORTRAIT_GRID;
+  const d = Math.max(G.half / (tv * a), (G.h + 0.4) / (2 * tv * 0.6)), ly = G.top + 0.4 - tv * d; return P(L(0, ly + 0.35, G.z + d), L(0, ly, G.z), 50); };
+const LOBBY = () => (portraitNow() ? gridPose() : P(L(0, 2.25, 8.4), L(0, 1.7, 2.0), 50));
+// benvenuto: le schede dei reparti in alto, la spiegazione sotto
+const WELCOME = () => (portraitNow() ? gridPose() : P(L(0, 1.45, 8.9), L(0, 0.55, 2.0), 50));
+function layoutCards() {
+  const pt = portraitNow();
+  KEYS.forEach((k, i) => { const c = cards[k], col = i % 2, row = i >> 1;
+    if (pt) { c.tag.position.x = (col - 0.5) * 1.56; c.tag.position.z = PORTRAIT_GRID.z; c.base.y = row ? 1.45 : 3.3; c.tag.rotation.y = (col - 0.5) * -0.12; c.s = 0.9; }
+    else { c.tag.position.x = c.row.x; c.tag.position.z = c.row.z; c.base.y = 1.75; c.tag.rotation.y = c.row.ry; c.s = 1; } });
+}
+layoutCards(); addEventListener('resize', layoutCards);
 function toLobby() {
   store.go('FEATURE_SELECTION');
-  rig.fly(LOBBY(), { dur: 5.2, via: [L(0, 9, 36), L(0, 3.2, R_LAB + 3.5), L(0, 2.4, R_LAB - 2.5)], lookVia: [L(0, 2.8, R_LAB), L(0, 2, 6)], onDone: () => conf.open(true) });
-  showCards(false);
+  rig.fly(WELCOME(), { dur: 5.2, via: [L(0, 9, 36), L(0, 3.2, R_LAB + 3.5), L(0, 2.4, R_LAB - 2.5)], lookVia: [L(0, 2.8, R_LAB), L(0, 2, 6)], onDone: () => conf.open(true) });
+  showCards(true); // i reparti salgono dal pavimento mentre si entra
 }
 // 4a - il configuratore: cosa serve al tuo business
-const portraitNow = () => innerWidth / innerHeight < 1;
 // la camera davanti alla postazione della sala: la lastra in alto, sotto il pannello delle scelte
 const roomPose = (k) => { const mid = rooms.midOf(k), pt = portraitNow(); return P(polar(pt ? 1.6 : 1.4, mid, pt ? 2.4 : 2.3).add(LAB), polar(6.9, mid, pt ? 1.0 : 1.55).add(LAB), 52); };
 let pickFn = null, curRoom = null;
 const conf = configurator({
   cfg, slots, slotsAreDemo, fmt, reduce, rooms: ROOMS, order: ROOM_ORDER,
   onRecommend: (k) => { glow.card = k; },
+  // benvenuto: le schede dei reparti restano in scena e si possono toccare per leggere a chi servono; poi scendono e si parte
+  onWelcome: (v) => {
+    if (v) { showCards(true); if (store.state === 'FEATURE_SELECTION' && !rig.busy) rig.fly(WELCOME(), { dur: 1.2 }); picks = KEYS.map((k) => ({ obj: cards[k].hit, on: () => hoverCard(k, glow.card !== k), hover: (h) => hoverCard(k, h) })); }
+    else if (store.state === 'FEATURE_SELECTION' && cardsShown && !curRoom) { showCards(false); picks = []; hoverCard('start', false); }
+  },
   onToggle: (id, on, silent) => { rooms.set(id, on, silent); if (on && !silent) sound.chime(1175); },
   picker: (fn) => { pickFn = fn; },
   onRoom: (k) => {
@@ -625,7 +643,7 @@ function lobbyReady() {
 }
 function hoverCard(k, on) {
   glow.card = on ? k : null;
-  if (on) tagAt(cards[k].tag.localToWorld(new THREE.Vector3(0, -1.22, 0)), '', cfg.packages[k].desc); else tagAt(null);
+  if (on) tagAt(cards[k].tag.localToWorld(new THREE.Vector3(0, -1.22, 0)), '', tr('packages', k, 'who', cfg.packages[k].desc)); else tagAt(null);
 }
 function showCards(v) { cardsShown = v ? 1 : 0; }
 function backToLobby() {
@@ -980,7 +998,7 @@ function frame() {
     c.tag.visible = c.vis > 0.02; c.tag.position.y = c.base.y - (1 - c.vis) * 2.2 + Math.sin(now * 0.9 + KEYS.indexOf(k)) * 0.025;
     c.tag.userData.face.material.opacity = c.vis * (glow.card && !hot ? 0.45 : 1);
     c.tag.userData.edge.material.opacity = 0.35 + (hot ? 0.5 : 0);
-    c.tag.scale.setScalar(1 + (hot ? 0.05 : 0));
+    c.tag.scale.setScalar((c.s || 1) * (1 + (hot ? 0.05 : 0)));
     c.tag.userData.glow.material.opacity = c.vis * (hot ? 0.95 : glow.card ? 0.2 : 0.5);
   }
   // luce dei reparti: quello scelto o puntato è più intenso

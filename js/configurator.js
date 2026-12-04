@@ -32,7 +32,7 @@ export function configurator(opts) {
   const { cfg, slots, slotsAreDemo, onGo, onSkip, onRecommend } = opts;
   const root = document.querySelector('#cfg');
   const F = cfg.features || [], P = cfg.packages, ROOM = opts.rooms, ORDER = opts.order;
-  const st = { mode: 'intro', room: 0, sector: '', business: '', on: new Set(), sent: false };
+  const st = { mode: 'welcome', focus: null, room: 0, sector: '', business: '', on: new Set(), sent: false };
   const freeCount = (k) => (slots[k] || []).filter((s) => s.status === 'free').length;
   const fl = (f) => tr('features', f.id, 'label', f.label), fs = (f) => tr('features', f.id, 'sub', f.sub);
   const pname = (k) => tr('packages', k, 'name', P[k].name);
@@ -77,11 +77,28 @@ export function configurator(opts) {
       ${rec !== 'custom' ? `<small class="avail">${free ? (free === 1 ? t('seatFree1') : t('seatsFree', { n: free })) + (slotsAreDemo ? ' ' + t('demoData') : '') : t('noSeats')}</small>` : ''}</div>
       ${compact && rec !== 'start' ? `<button class="pill up" type="button" data-final>${esc(t('choose', { p: pname(rec) }))}</button>` : ''}</div>`;
   };
+  // la scheda del pezzo toccato: cosa fa davvero, e il bottone per tenerlo o toglierlo
+  const detail = () => {
+    const f = st.focus && F.find((x) => x.id === st.focus);
+    if (!f) return `<p class="hint">${esc(tr('rooms', ORDER[st.room], 'info', ''))}</p><p class="fdet-hint">${t('roomTap')}</p>`; // finché non si tocca niente: cosa c'è in questa sala
+    const on = st.on.has(f.id);
+    return `<div class="fdet${on ? ' on' : ''}"><span class="ic">${svg(f.id)}</span><div><b>${esc(fl(f))}</b>${on ? `<em>✓ ${t('fAdded')}</em>` : ''}<p>${esc(tr('features', f.id, 'info', fs(f)))}</p></div>
+      <button class="pill" type="button" data-f="${f.id}">${on ? t('fRemove') : t('fAdd')}</button></div>`;
+  };
+  const count = () => (st.on.size === 1 ? t('siteCount1') : t('siteCount', { n: st.on.size }));
   function render() {
     root.dataset.mode = st.mode;
     if (st.mode !== 'room') { root.style.left = ''; root.style.top = ''; } // fuori dalle sale il pannello torna nella sua posizione
     const body = root.querySelector('.cfg-body'), steps = root.querySelector('.cfg-steps');
-    if (st.mode === 'intro') {
+    if (st.mode === 'welcome') {
+      // prima schermata nel laboratorio: come funziona, i quattro reparti spiegati, nessun prezzo
+      steps.innerHTML = '';
+      body.innerHTML = `<h2>${t('welTitle')}</h2><p class="cfg-sub">${t('welSub')}</p>
+        <ol class="wel-steps">${[1, 2, 3].map((i) => `<li style="--i:${i}"><i>${i}</i><div><b>${t('welS' + i)}</b><span>${t('welS' + i + 't')}</span></div></li>`).join('')}</ol>
+        <p class="wel-h">${t('welDepts')}</p>
+        <ul class="wel-depts">${KEYS.map((k) => `<li><b>${esc(pname(k))}</b><span>${esc(tr('packages', k, 'who', ''))}</span></li>`).join('')}</ul>
+        <div class="cfg-acts"><button class="btn" type="button" data-welcome><span class="t"><span>${t('welGo')}</span><small>${t('welGoSub')}</small></span></button></div>`;
+    } else if (st.mode === 'intro') {
       steps.innerHTML = '';
       body.innerHTML = `<h2>${t('q1')}</h2><p class="cfg-sub">${t('q1sub')}</p>
         <div class="chips">${cfg.sectors.map((s, i) => `<button type="button" class="chip${st.sector === s ? ' on' : ''}" style="--i:${i}" data-sector="${esc(s)}">${esc(tr('sectors', s, 'label', s))}</button>`).join('')}</div>
@@ -90,9 +107,11 @@ export function configurator(opts) {
     } else if (st.mode === 'room') {
       const k = ORDER[st.room], list = F.filter((f) => f.pkg === k), last = st.room === ORDER.length - 1;
       steps.innerHTML = ORDER.map((x, i) => `<button type="button" class="dot${i === st.room ? ' on' : ''}${i < st.room ? ' done' : ''}" data-room="${i}" aria-label="${esc(tr('rooms', x, 'name', ROOM[x].name))}"></button>`).join('');
-      body.innerHTML = `<div class="room-head"><small>${esc(t('roomOf', { i: st.room + 1, n: ORDER.length, p: pname(k) }))}</small><p class="hint">${t('tapPieces')}</p></div>
+      if (!list.some((f) => f.id === st.focus)) st.focus = null;
+      body.innerHTML = `<div class="room-head"><small>${esc(t('roomStep', { i: st.room + 1, n: ORDER.length }))}</small></div>
         <div class="sr-only">${list.map((f) => `<button type="button" data-f="${f.id}" aria-pressed="${st.on.has(f.id)}">${esc(fl(f))}: ${esc(fs(f))}</button>`).join('')}</div>
-        <div class="room-foot">${recBox(true)}<div class="nav">${st.room ? `<button class="pill" type="button" data-room="${st.room - 1}" aria-label="${t('prevRoom')}">←</button>` : ''}
+        <div class="fdet-wrap" aria-live="polite">${detail()}</div>
+        <div class="room-foot"><span class="count">${count()}</span><div class="nav">${st.room ? `<button class="pill" type="button" data-room="${st.room - 1}" aria-label="${t('prevRoom')}">←</button>` : ''}
           <button class="btn" type="button" ${last ? 'data-final' : `data-room="${st.room + 1}"`}><span class="t"><span>${last ? t('assemble') : esc(tr('rooms', ORDER[st.room + 1], 'name', ROOM[ORDER[st.room + 1]].name))}</span><small>${last ? '' : t('nextRoom')}</small></span></button></div></div>
         ${cfg.featuresDraft ? `<p class="draft">${t('draft')}</p>` : ''}`;
     } else {
@@ -118,9 +137,11 @@ export function configurator(opts) {
           <div class="cfg-links"><button class="lnk" type="button" data-room="0">${t('backRooms')}</button></div>
         </form>`;
     }
-    root.querySelector('.cfg-skip').textContent = t('chooseSelf');
+    const sk = root.querySelector('.cfg-skip'); sk.textContent = t('seeDepts'); sk.hidden = st.mode !== 'final'; // i prezzi di tutti i reparti solo alla fine
+    opts.onWelcome?.(st.mode === 'welcome');
+    document.documentElement.classList.toggle('pre-price', st.mode !== 'final');
     root.querySelector('.cfg-preview').innerHTML = st.mode === 'final' ? preview() : '';
-    onRecommend(st.mode === 'intro' ? null : recommend());
+    onRecommend(st.mode === 'final' ? recommend() : null);
   }
   function go(mode, room = st.room) {
     st.mode = mode; st.room = room;
@@ -138,20 +159,21 @@ export function configurator(opts) {
       const host = b.parentElement, prev = host.querySelector('.chip.on'); if (prev === b) return; if (prev) prev.classList.remove('on');
       liquidMove(host, prev, b, () => { for (const c of root.querySelectorAll('.chip[data-sector]')) c.classList.toggle('on', c.dataset.sector === st.sector && !c.classList.contains('lg-ghost')); }); // la goccia di vetro viaggia dalla scelta precedente alla nuova
       const go = root.querySelector('.cfg-acts [data-room="0"]'); if (go) go.disabled = false; return; }
-    if (b.dataset.f) { toggle(b.dataset.f); return; }
+    if (b.dataset.welcome !== undefined) { go('intro'); return; }
+    if (b.dataset.f) { toggle(b.dataset.f, true); return; }
     if (b.dataset.room !== undefined) { go('room', +b.dataset.room); return; }
     if (b.dataset.final !== undefined) { go('final'); return; }
     if (b.dataset.dept) { onGo(b.dataset.dept, summary()); return; }
     if (b.classList.contains('cfg-skip')) { onSkip(); }
   });
-  function toggle(id) {
-    const before = recommend(), on = !st.on.has(id);
-    on ? st.on.add(id) : st.on.delete(id);
-    opts.onToggle(id, on);
-    const sr = root.querySelector(`[data-f="${id}"]`); if (sr) sr.setAttribute('aria-pressed', on);
-    const foot = root.querySelector('.rec'); if (foot) foot.outerHTML = recBox(foot.classList.contains('compact'));
-    if (recommend() !== before) root.querySelector('.rec')?.classList.add('bump');
-    onRecommend(recommend());
+  // dal 3D: il primo tocco su un pezzo spento lo accende e lo spiega; su un pezzo acceso mai visto lo spiega soltanto
+  function toggle(id, fromPanel) {
+    const seen = st.focus === id;
+    st.focus = id;
+    if (fromPanel || !st.on.has(id) || seen) { const on = !st.on.has(id); on ? st.on.add(id) : st.on.delete(id); opts.onToggle(id, on); }
+    const sr = root.querySelector(`.sr-only [data-f="${id}"]`); if (sr) sr.setAttribute('aria-pressed', st.on.has(id));
+    const w = root.querySelector('.fdet-wrap'); if (w) w.innerHTML = detail();
+    const c = root.querySelector('.room-foot .count'); if (c) c.textContent = count();
   }
   root.addEventListener('input', (e) => { if (e.target.id === 'cfgBiz') st.business = e.target.value; });
   root.addEventListener('submit', async (e) => {
@@ -179,7 +201,7 @@ export function configurator(opts) {
       if (st.mode === 'final') st.mode = 'room';
       render(); requestAnimationFrame(() => root.classList.add('on'));
     },
-    close() { root.classList.remove('on'); root.hidden = true; onRecommend(null); },
+    close() { root.classList.remove('on'); root.hidden = true; onRecommend(null); document.documentElement.classList.remove('pre-price'); },
     // la guida delle sale segue la postazione: x, y in pixel sullo schermo
     anchor(x, y) { if (st.mode === 'room') { root.style.left = `${x}px`; root.style.top = `${y}px`; } else { root.style.left = ''; root.style.top = ''; } },
     summary, mode: () => st.mode,

@@ -588,17 +588,23 @@ export function buildCards(lab, mats, packages) {
   keys.forEach((k, i) => {
     const p = packages[k];
     const tag = glassTag(mats, 1.55, 2.0, (c, w, h) => {
+      c.fillStyle = 'rgba(5,14,30,.62)'; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 70); c.fill(); // fondo fumé: le scritte si leggono anche davanti alla Terra
       c.strokeStyle = 'rgba(63,224,204,.85)'; c.lineWidth = 5; c.shadowColor = '#3fe0cc'; c.shadowBlur = 26; c.beginPath(); c.roundRect(6, 6, w - 12, h - 12, 70); c.stroke(); c.shadowBlur = 18;
       c.strokeStyle = '#7ff0e0'; c.lineWidth = 9; c.lineJoin = 'round'; ICON[k](c, w / 2, h * 0.3, 74); c.shadowBlur = 0;
-      c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 72px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.fillText(p.name, w / 2, h * 0.62);
-      c.fillStyle = 'rgba(235,242,255,.85)'; c.font = '400 46px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.fillText(p.priceLabel, w / 2, h * 0.75);
+      // nome e a chi serve: il prezzo si scopre alla fine, quando si sa cosa serve davvero
+      c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = '500 72px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.fillText(tr('packages', k, 'name', p.name), w / 2, h * 0.57);
+      c.fillStyle = 'rgba(235,242,255,.88)'; c.font = '400 38px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif';
+      const words = String(tr('packages', k, 'who', p.desc)).split(' '), lines = []; let ln = '';
+      for (const wd of words) { const tt = ln ? ln + ' ' + wd : wd; if (c.measureText(tt).width > w - 90 && ln) { lines.push(ln); ln = wd; } else ln = tt; } if (ln) lines.push(ln);
+      lines.slice(0, 3).forEach((l, j) => c.fillText(l, w / 2, h * 0.69 + j * 48));
     });
     const x = (i - 1.5) * 1.95, z = 2.4 - Math.abs(i - 1.5) * 0.55;
     tag.position.set(x, 1.75, z); tag.rotation.y = -(i - 1.5) * 0.16; lab.add(tag);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.2, 0.4), new THREE.MeshBasicMaterial({ visible: false })); tag.add(hit);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.1), new THREE.MeshBasicMaterial({ map: GLOW(), color: new THREE.Color(PALETTE.teal).multiplyScalar(0.9), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     glow.position.z = -0.12; tag.add(glow); tag.userData.glow = glow;
-    cards[k] = { tag, hit, base: tag.position.clone() };
+    tag.traverse((o) => { o.renderOrder = 8; }); // le lavagne delle sale (disegnate sopra a tutto) non coprono le schede dei reparti
+    cards[k] = { tag, hit, base: tag.position.clone(), row: { x, z, ry: tag.rotation.y }, s: 1 };
   });
   return cards;
 }
