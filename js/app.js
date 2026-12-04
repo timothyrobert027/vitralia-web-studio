@@ -409,7 +409,7 @@ const warmQ = [], warmSeen = new Set(), TEXK = ['map', 'bumpMap', 'normalMap', '
 function queueTextures(root) {
   root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of TEXK) { const t = m && m[k]; if (t && t.image && !warmSeen.has(t) && (t.image.complete !== false) && (t.image.width || t.image.videoWidth)) { warmSeen.add(t); warmQ.push(t); } } });
 }
-if (!Q.light) texArrived = (tex, cb) => warmQ.unshift({ up: () => { tex.needsUpdate = true; try { renderer.initTexture(tex); } catch (e) { /* si caricherà al primo uso */ } if (cb) cb(tex); } });
+texArrived = (tex, cb) => warmQ.unshift({ up: () => { tex.needsUpdate = true; try { renderer.initTexture(tex); } catch (e) { /* si caricherà al primo uso */ } if (cb) cb(tex); } });
 function warmStep() { // al massimo ~4 ms per fotogramma, almeno un pezzo: sui dispositivi veloci la coda si svuota prima
   const t0 = performance.now();
   do { const x = warmQ.shift(); if (!x) return;
@@ -427,13 +427,22 @@ function ready(root, done, instanced = false) {
       const all = new THREE.Group(); all.children.push(root, tmp); // solo un contenitore per la preparazione: non sposta il modello
       if (renderer.compileAsync) renderer.compileAsync(all, cam, scene).catch(() => {}); else renderer.compile(all, cam, scene);
     } finally { renderer.setRenderTarget(rt); }
-    if (!Q.light) queueTextures(root);
+    queueTextures(root);
   } catch (e) { /* solo un'ottimizzazione */ }
   warmQ.push(done);
 }
+// geometrie e disegni del laboratorio caricati sulla scheda grafica una volta sola, dietro la schermata di caricamento:
+// così, quando il laboratorio compare a metà tunnel, il telefono non deve caricare centinaia di pezzi in quell'istante
+function preupload() {
+  let rt = null; const prev = renderer.getRenderTarget(), was = lab.lab.visible, culled = [];
+  try { rt = new THREE.WebGLRenderTarget(4, 4, { type: composer.readBuffer.texture.type }); lab.lab.visible = true;
+    lab.lab.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+    renderer.setRenderTarget(rt); renderer.render(scene, cam);
+  } catch (e) { /* solo un'ottimizzazione */ } finally { renderer.setRenderTarget(prev); for (const o of culled) o.frustumCulled = true; lab.lab.visible = was; if (rt) rt.dispose(); }
+}
 function prewarm() {
   const was = lab.lab.visible; lab.lab.visible = true;
-  try { warmCompile(); if (!Q.light) queueTextures(scene); } catch (e) { /* solo un'ottimizzazione */ } // telefoni: niente caricamento anticipato di tutte le immagini (memoria)
+  try { warmCompile(); queueTextures(scene); } catch (e) { /* solo un'ottimizzazione */ } // le immagini salgono una alla volta durante l'intro, non tutte a metà tunnel
   lab.lab.visible = was;
 }
 function intro() {
@@ -451,7 +460,7 @@ function enter() {
   if (store.state !== 'INTRO') return;
   dock(null); say(null); store.go('PORTAL'); sound.tunnel();
   rig.breath = 0;
-  if (Q.light && dpr > 1.7) { dpr = 1.7; renderer.setPixelRatio(dpr); resize(); } // sui telefoni il volo nel tunnel si disegna più leggero (è tutto movimento): niente blocchi; all'arrivo torna la nitidezza piena
+  // (la risoluzione non cambia più all'ingresso del tunnel: ridimensionare tutti i buffer costava un blocco proprio al tocco e di nuovo all'arrivo)
   rig.path(journey, {
     dur: reduce ? 3.4 : 3.8, lookAhead: 0.035, endPose: OVER, blendFrom: 0.8,
     speed: (k) => window.__tu ?? (0.22 * k + 0.78 * (k * k * k * (k * (k * 6 - 15) + 10))), // parte subito in movimento, accelera nel tunnel, rallenta dolcemente all'arrivo
@@ -1012,7 +1021,7 @@ function frame() {
 }
 
 await document.fonts?.ready;
-warmCompile();
+warmCompile(); preupload();
 const paidReturn = await returnFromStripe();
 if (!live && new URLSearchParams(location.search).get('scena') === 'lancio') { V.visible = tunnel.visible = false; setMoon(1); renderer.setClearColor(0x1b2a47); store.ctx.dept = 'business'; launch({ demoPreview: true }); }
 if (!paidReturn && store.state === 'INITIAL') intro();
