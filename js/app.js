@@ -408,7 +408,7 @@ const warmQ = [], warmSeen = new Set(), TEXK = ['map', 'bumpMap', 'normalMap', '
 function queueTextures(root) {
   root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of TEXK) { const t = m && m[k]; if (t && t.image && !warmSeen.has(t) && (t.image.complete !== false) && (t.image.width || t.image.videoWidth)) { warmSeen.add(t); warmQ.push(t); } } });
 }
-texArrived = (tex, cb) => warmQ.unshift({ up: () => { tex.needsUpdate = true; try { renderer.initTexture(tex); } catch (e) { /* si caricherà al primo uso */ } if (cb) cb(tex); } });
+if (!Q.light) texArrived = (tex, cb) => warmQ.unshift({ up: () => { tex.needsUpdate = true; try { renderer.initTexture(tex); } catch (e) { /* si caricherà al primo uso */ } if (cb) cb(tex); } });
 function warmStep() { // al massimo ~4 ms per fotogramma, almeno un pezzo: sui dispositivi veloci la coda si svuota prima
   const t0 = performance.now();
   do { const x = warmQ.shift(); if (!x) return;
@@ -426,13 +426,13 @@ function ready(root, done, instanced = false) {
       const all = new THREE.Group(); all.children.push(root, tmp); // solo un contenitore per la preparazione: non sposta il modello
       if (renderer.compileAsync) renderer.compileAsync(all, cam, scene).catch(() => {}); else renderer.compile(all, cam, scene);
     } finally { renderer.setRenderTarget(rt); }
-    queueTextures(root);
+    if (!Q.light) queueTextures(root);
   } catch (e) { /* solo un'ottimizzazione */ }
   warmQ.push(done);
 }
 function prewarm() {
   const was = lab.lab.visible; lab.lab.visible = true;
-  try { warmCompile(); queueTextures(scene); } catch (e) { /* solo un'ottimizzazione */ }
+  try { warmCompile(); if (!Q.light) queueTextures(scene); } catch (e) { /* solo un'ottimizzazione */ } // telefoni: niente caricamento anticipato di tutte le immagini (memoria)
   lab.lab.visible = was;
 }
 function intro() {

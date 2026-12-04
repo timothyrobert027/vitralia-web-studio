@@ -30,8 +30,13 @@ const _ld = new THREE.TextureLoader();
 let TEXQ = 'base';
 const _photo = [];
 export function setTextureQuality(q) { TEXQ = q; }
+const _photoSrc = new Map(); // una sola immagine (e una sola copia sulla scheda grafica) per nome, anche se usata più volte
 export function photoTex(name, mobile, { rep = [1, 1], srgb = true } = {}) {
-  const t = _ld.load(`assets/tex/${name}${TEXQ === 'm' ? '-m' : ''}.jpg`);
+  let e = _photoSrc.get(name), t;
+  if (!e) { e = { all: [], ok: false }; _photoSrc.set(name, e); // telefono: versione 1K, la memoria dell'iPhone è limitata
+    t = e.base = _ld.load(`assets/tex/${name}${mobile || TEXQ === 'm' ? '-m' : ''}.jpg`, () => { e.ok = true; for (const c of e.all) c.needsUpdate = true; });
+  } else { t = e.base.clone(); if (e.ok) t.needsUpdate = true; }
+  e.all.push(t);
   _photo.push({ t, name });
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 8;
