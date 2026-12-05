@@ -32,6 +32,7 @@ export function configurator(opts) {
   const { cfg, slots, slotsAreDemo, onGo, onSkip, onRecommend } = opts;
   const root = document.querySelector('#cfg');
   const F = cfg.features || [], P = cfg.packages, ROOM = opts.rooms, ORDER = opts.order;
+  const BASE = 'pages'; // il sito vetrina è la base: sempre incluso, non si toglie
   const st = { mode: 'welcome', focus: null, room: 0, sector: '', business: '', on: new Set(), sent: false };
   const freeCount = (k) => (slots[k] || []).filter((s) => s.status === 'free').length;
   const fl = (f) => tr('features', f.id, 'label', f.label), fs = (f) => tr('features', f.id, 'sub', f.sub);
@@ -83,7 +84,7 @@ export function configurator(opts) {
     if (!f) return `<p class="hint">${esc(tr('rooms', ORDER[st.room], 'info', ''))}</p><p class="fdet-hint">${t('roomTap')}</p>`; // finché non si tocca niente: cosa c'è in questa sala
     const on = st.on.has(f.id);
     return `<div class="fdet${on ? ' on' : ''}"><span class="ic">${svg(f.id)}</span><div><b>${esc(fl(f))}</b>${on ? `<em>✓ ${t('fAdded')}</em>` : ''}<p>${esc(tr('features', f.id, 'info', fs(f)))}</p></div>
-      <button class="pill" type="button" data-f="${f.id}">${on ? t('fRemove') : t('fAdd')}</button></div>`;
+      ${f.id === BASE ? `<span class="pill fixed">${t('fBase')}</span>` : `<button class="pill" type="button" data-f="${f.id}">${on ? t('fRemove') : t('fAdd')}</button>`}</div>`;
   };
   const count = () => (st.on.size === 1 ? t('siteCount1') : t('siteCount', { n: st.on.size }));
   function render() {
@@ -174,7 +175,7 @@ export function configurator(opts) {
   function toggle(id, fromPanel) {
     const seen = st.focus === id;
     st.focus = id;
-    if (fromPanel || !st.on.has(id) || seen) { const on = !st.on.has(id); on ? st.on.add(id) : st.on.delete(id); opts.onToggle(id, on); }
+    if (id === BASE && st.on.has(id)) { /* la base del sito resta sempre: si apre solo la spiegazione */ } else if (fromPanel || !st.on.has(id) || seen) { const on = !st.on.has(id); on ? st.on.add(id) : st.on.delete(id); opts.onToggle(id, on); }
     const sr = root.querySelector(`.sr-only [data-f="${id}"]`); if (sr) sr.setAttribute('aria-pressed', st.on.has(id));
     const w = root.querySelector('.fdet-wrap'); if (w) w.innerHTML = detail();
     const c = root.querySelector('.room-foot .count'); if (c) c.textContent = count();

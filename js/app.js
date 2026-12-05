@@ -273,12 +273,12 @@ buildPortal(V, mobile); // la V è un portale: cuore di energia, anelli che ruot
 const word = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.25), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(2048, 305, (c, w, h) => {
   c.textAlign = 'center';
   const g = c.createLinearGradient(w * 0.18, 0, w * 0.82, 0); g.addColorStop(0, '#a9c6ff'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#a4f4e8');
-  c.font = '400 150px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.letterSpacing = '62px';
-  c.shadowColor = 'rgba(0,6,22,.95)'; c.shadowBlur = 46; c.fillStyle = 'rgba(0,6,22,.9)'; for (let i = 0; i < 3; i++) { c.fillText('VITRALIA', w / 2 + 31, 160); c.save(); c.font = '400 52px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.letterSpacing = '40px'; c.fillText('WEB STUDIO', w / 2 + 20, 265); c.restore(); }
+  c.font = '400 150px Inter, -apple-system, system-ui, sans-serif'; c.letterSpacing = '62px';
+  c.shadowColor = 'rgba(0,6,22,.95)'; c.shadowBlur = 46; c.fillStyle = 'rgba(0,6,22,.9)'; for (let i = 0; i < 3; i++) { c.fillText('VITRALIA', w / 2 + 31, 160); c.save(); c.font = '400 52px Inter, -apple-system, system-ui, sans-serif'; c.letterSpacing = '40px'; c.fillText('WEB STUDIO', w / 2 + 20, 265); c.restore(); }
   c.shadowColor = 'rgba(80,170,255,.55)'; c.shadowBlur = 30; c.fillStyle = g; c.fillText('VITRALIA', w / 2 + 31, 160);
   c.shadowBlur = 0; c.globalCompositeOperation = 'source-atop';
   const hl = c.createLinearGradient(0, 40, 0, 170); hl.addColorStop(0, 'rgba(255,255,255,.75)'); hl.addColorStop(0.45, 'rgba(255,255,255,0)'); c.fillStyle = hl; c.fillRect(0, 0, w, 175);
-  c.globalCompositeOperation = 'source-over'; c.font = '400 52px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.letterSpacing = '40px'; c.fillStyle = 'rgba(225,236,255,.85)'; c.fillText('WEB STUDIO', w / 2 + 20, 265);
+  c.globalCompositeOperation = 'source-over'; c.font = '400 52px Inter, -apple-system, system-ui, sans-serif'; c.letterSpacing = '40px'; c.fillStyle = 'rgba(225,236,255,.85)'; c.fillText('WEB STUDIO', w / 2 + 20, 265);
 }) }));
 word.position.set(0, -5.55, 0.4); scene.add(word); word.visible = false; // il nome ora sta in alto, nella pagina (leggibile su ogni schermo)
 
@@ -611,20 +611,23 @@ addEventListener('touchmove', (e) => { if (ty - e.touches[0].clientY > 30) { if 
 
 // 4 - i quattro reparti
 const portraitNow = () => innerWidth / innerHeight < 1;
-// in verticale i reparti stanno su due file (2×2), così entrano tutti nello schermo; la camera arretra quanto serve
-const PORTRAIT_GRID = { top: 4.2, h: 3.7, half: 1.65, z: 2.4 };
-const gridPose = () => { const a = innerWidth / innerHeight, tv = Math.tan(THREE.MathUtils.degToRad(25)), G = PORTRAIT_GRID;
-  const d = Math.max(G.half / (tv * a), (G.h + 0.4) / (2 * tv * 0.6)), ly = G.top + 0.4 - tv * d; return P(L(0, ly + 0.35, G.z + d), L(0, ly, G.z), 50); };
+// in verticale i quattro reparti stanno in una sola fila, in alto; la camera arretra quanto serve perché entrino tutti
+const PORTRAIT_ROW = { y: 3.45, half: 3.45, z: 2.4 };
+const gridPose = () => { const a = innerWidth / innerHeight, fov = adj(50), tv = Math.tan(rad(fov) / 2), G = PORTRAIT_ROW;
+  const d = G.half / (tv * a), ey = 1.9, ang = Math.atan((G.y - ey) / d) - Math.atan(0.5 * tv); // le schede a metà della parte alta dello schermo
+  return P(L(0, ey, G.z + d), L(0, ey + Math.tan(ang) * d, G.z), 50); };
 const LOBBY = () => (portraitNow() ? gridPose() : P(L(0, 2.25, 8.4), L(0, 1.7, 2.0), 50));
 // benvenuto: le schede dei reparti in alto, la spiegazione sotto
 const WELCOME = () => (portraitNow() ? gridPose() : P(L(0, 1.45, 8.9), L(0, 0.55, 2.0), 50));
 function layoutCards() {
   const pt = portraitNow();
   KEYS.forEach((k, i) => { const c = cards[k], col = i % 2, row = i >> 1;
-    if (pt) { c.tag.position.x = (col - 0.5) * 1.56; c.tag.position.z = PORTRAIT_GRID.z; c.base.y = row ? 1.45 : 3.3; c.tag.rotation.y = (col - 0.5) * -0.12; c.s = 0.9; }
+    c.tag.userData.setCompact(pt);
+    if (pt) { c.tag.position.x = (i - 1.5) * 1.68; c.tag.position.z = PORTRAIT_ROW.z - Math.abs(i - 1.5) * 0.2; c.base.y = PORTRAIT_ROW.y; c.tag.rotation.y = -(i - 1.5) * 0.07; c.s = 1; }
     else { c.tag.position.x = c.row.x; c.tag.position.z = c.row.z; c.base.y = 1.75; c.tag.rotation.y = c.row.ry; c.s = 1; } });
 }
 layoutCards(); addEventListener('resize', layoutCards);
+document.fonts?.load('600 40px Sora').then(() => { for (const k of KEYS) cards[k].tag.userData.redraw(); }).catch(() => {}); // le schede si ridisegnano col carattere vero appena arriva
 function toLobby() {
   store.go('FEATURE_SELECTION');
   rig.fly(WELCOME(), { dur: 5.2, via: [L(0, 9, 36), L(0, 3.2, R_LAB + 3.5), L(0, 2.4, R_LAB - 2.5)], lookVia: [L(0, 2.8, R_LAB), L(0, 2, 6)], onDone: () => conf.open(true) });
@@ -1006,6 +1009,7 @@ let firstFrame = false, fastCount = 0, shadowT = -9;
 let last = performance.now() / 1000, frames = 0, fpsT = last, slowCount = 0, frameT0 = last; const frameDts = [];
 function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now;
+  if (lab.lab.userData.airlock) lab.lab.userData.airlock.open = !['INTRO', 'PORTAL', 'LAB_EXTERIOR'].includes(store.state); // le porte si aprono quando si entra
   cam.position.sub(par.off);
   if (explorer.active) explorer.update(dt); else rig.update(now);
   { const on = store.state === 'INTRO', k = on ? Math.min(1, Math.max(0, (now - introT0) / 3.4)) : 1, e = k * k * (3 - 2 * k); // apertura: dal buio alla luce piena

@@ -87,11 +87,11 @@ function tileTexture(f, on, bare = false) {
       const lo = c.createLinearGradient(0, h * 0.7, 0, h); lo.addColorStop(0, 'rgba(6,60,80,0)'); lo.addColorStop(1, 'rgba(6,60,80,.34)'); c.fillStyle = lo; c.fillRect(0, h * 0.7, w, h * 0.3); c.restore();
     } // scelta: verde acqua pieno come il pulsante principale (il testo sta sopra, il vetro aggiunge bordo e riflesso) // sotto il vetro vero: fondo fumé scuro con i bordi sfumati, così le scritte si leggono sempre e non si vede un secondo contorno
     if (img.complete && img.naturalWidth) { if (lg) c.drawImage(img, 34, h / 2 - 48, 96, 96); else c.drawImage(img, 50, h / 2 - 36, 72, 72); }
-    c.fillStyle = bare ? ink : on ? '#ffffff' : '#e6eefb'; c.shadowColor = bare && on ? 'rgba(255,255,255,.35)' : on ? 'rgba(120,255,235,.8)' : 'rgba(0,8,24,.85)'; c.shadowBlur = bare && on ? 2 : on ? 14 : 8; c.font = (on ? '700' : '600') + ' 44px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.textBaseline = 'middle';
+    c.fillStyle = bare ? ink : on ? '#ffffff' : '#e6eefb'; c.shadowColor = bare && on ? 'rgba(255,255,255,.35)' : on ? 'rgba(120,255,235,.8)' : 'rgba(0,8,24,.85)'; c.shadowBlur = bare && on ? 2 : on ? 14 : 8; c.font = (on ? '700' : '600') + ' 44px Inter, -apple-system, system-ui, sans-serif'; c.textBaseline = 'middle';
     const TX = lg ? 150 : 164, lab = tr('features', f.id, 'label', f.label), words = lab.split(' '); let l1 = lab, l2 = '';
     if (c.measureText(lab).width > 310) { let i = words.length - 1; while (i > 0 && c.measureText(words.slice(0, i).join(' ')).width > 310) i--; l1 = i ? words.slice(0, i).join(' ') : lab; l2 = i ? words.slice(i).join(' ') : ''; }
     // parole lunghe (tedesco, francese): il testo si rimpicciolisce finché sta nel pezzo
-    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 310) { fs -= 2; c.font = `${on ? 700 : 600} ${fs}px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif`; }
+    let fs = 44; while (fs > 26 && Math.max(c.measureText(l1).width, c.measureText(l2).width) > 310) { fs -= 2; c.font = `${on ? 700 : 600} ${fs}px Inter, -apple-system, system-ui, sans-serif`; }
     if (l2) { c.fillText(l1, TX, h / 2 - 24); c.fillText(l2, TX, h / 2 + 26); } else c.fillText(l1, TX, h / 2);
   }
   img.onload = () => { draw(tex.image.getContext('2d')); tex.needsUpdate = true; };
@@ -115,8 +115,8 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
     const back = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.45), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(720, 490, (c) => smoked(c, 720, 490, 34, 0.135)) })); back.position.set(0, 2.05, 0.02); back.renderOrder = 2; back.visible = false; g.add(back);
     slab.userData.back = back; slab.userData.edge = edge; // quando il cartello è disegnato come vetro vero, lastra e bordo si nascondono (un solo strato)
     const title = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.52), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, map: canvasTex(1024 * TK, 162 * TK, (c, w, h) => { c.scale(TK, TK); h = 162;
-      c.textBaseline = 'middle'; c.font = '700 60px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.fillStyle = '#ffffff'; c.letterSpacing = '5px'; c.shadowColor = 'rgba(0,6,20,.95)'; c.shadowBlur = 14; c.shadowOffsetY = 2; c.fillText(tr('rooms', k, 'name', ROOMS[k].name).toUpperCase(), 10, 52);
-      c.letterSpacing = '0px'; c.font = '500 40px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; c.fillStyle = '#a8f7ec'; c.fillText(tr('rooms', k, 'sub', ROOMS[k].sub), 12, 118);
+      c.textBaseline = 'middle'; c.font = '700 60px Inter, -apple-system, system-ui, sans-serif'; c.fillStyle = '#ffffff'; c.letterSpacing = '5px'; c.shadowColor = 'rgba(0,6,20,.95)'; c.shadowBlur = 14; c.shadowOffsetY = 2; c.fillText(tr('rooms', k, 'name', ROOMS[k].name).toUpperCase(), 10, 52);
+      c.letterSpacing = '0px'; c.font = '500 40px Inter, -apple-system, system-ui, sans-serif'; c.fillStyle = '#a8f7ec'; c.fillText(tr('rooms', k, 'sub', ROOMS[k].sub), 12, 118);
     }) }));
     title.position.set(0, 2.92, 0.05); title.renderOrder = 6; g.add(title);
     // copia del titolo disegnata DOPO il vetro (strato 1): resta nitida, sopra la lastra
@@ -169,21 +169,25 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
   function set(id, on, silent) {
     const t = tiles[id]; if (!t) return; t.target = on ? 1 : 0;
     if (on && silent) { t.on.visible = true; t.on.material.opacity = 1; return; }
-    if (on) { t.on.visible = false; t.on.material.opacity = 0; fly(t, mobile ? 0.8 : 1.0); stations[t.k].pulse = now(); }
+    if (on) { t.on.visible = true; t.on.material.opacity = 0.15; t.flash = now(); stations[t.k].pulse = now(); } // si accende sul posto: niente volo
   }
   // assemblaggio: i pezzi scelti volano dalle sale all'atrio
   function assemble(ids, name) {
     for (const a of asmTiles) { lab.remove(a.m); }
     asmTiles.length = 0;
     asmTitleTex?.dispose();
-    asmTitleTex = canvasTex(1100, 100, (c, w, h) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '500 52px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; const g = c.createLinearGradient(w * 0.2, 0, w * 0.8, 0); g.addColorStop(0, '#8fb4ff'); g.addColorStop(1, '#6ff0de'); c.fillStyle = g; c.fillText((name && name.trim() ? t('siteOf', { n: name.trim() }) : t('yourSite')).toUpperCase(), w / 2, h / 2); });
+    asmTitleTex = canvasTex(1100, 100, (c, w, h) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '500 52px Inter, -apple-system, system-ui, sans-serif'; const g = c.createLinearGradient(w * 0.2, 0, w * 0.8, 0); g.addColorStop(0, '#8fb4ff'); g.addColorStop(1, '#6ff0de'); c.fillStyle = g; c.fillText((name && name.trim() ? t('siteOf', { n: name.trim() }) : t('yourSite')).toUpperCase(), w / 2, h / 2); });
     asmTitle.material.map = asmTitleTex; asmTitle.material.needsUpdate = true;
     asm.visible = true; asm.userData.t0 = now();
-    const cols = 4, n = ids.length, rows = Math.ceil(n / cols), sc = 0.72;
+    // telefono in verticale: due colonne, tessere grandi quanto lo spazio permette; la lastra si adatta al numero di pezzi
+    const pt = innerWidth / innerHeight < 1, n = ids.length, cols = pt ? 2 : 4, rows = Math.ceil(n / cols);
+    const sc = pt ? Math.min(0.85, (3.5 / rows - 0.1) / TH) : 0.72, dx = pt ? TW * sc + 0.12 : 1.22, dy = pt ? TH * sc + 0.1 : 0.62;
+    const sw = pt ? cols * dx + 0.34 : 5.4, sh = pt ? rows * dy + 0.5 : 3.3; asm.userData.sx = sw / 5.4; asm.userData.sy = sh / 3.3;
+    asmTitle.scale.setScalar(pt ? Math.min(1, (sw + 0.6) / 5) : 1); asmTitle.position.y = pt ? 2.05 + sh / 2 + 0.28 : 3.42;
     ids.forEach((id, i) => {
       const t = tiles[id]; if (!t) return;
       const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), c = i % cols;
-      const x = (c - (inRow - 1) / 2) * 1.22, y = 2.05 + ((rows - 1) / 2 - r) * 0.62;
+      const x = (c - (inRow - 1) / 2) * dx, y = 2.05 + ((rows - 1) / 2 - r) * dy;
       const from = lab.worldToLocal(wpos(t.g, t.slot)), to = new THREE.Vector3(x, y + 0.31, 2.06);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(TW * sc, TH * sc), new THREE.MeshBasicMaterial({ map: t.on.material.map, transparent: true, toneMapped: false, depthWrite: false }));
       m.renderOrder = 8; lab.add(m); m.position.copy(from);
@@ -204,7 +208,7 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
     for (const x of Object.values(tiles)) {
       if (x.target === 0 && x.on.visible) { x.on.material.opacity -= dt * 3; if (x.on.material.opacity <= 0) x.on.visible = false; }
       if (x.target === 1 && x.on.visible && x.on.material.opacity < 1) x.on.material.opacity = Math.min(1, x.on.material.opacity + dt * 4);
-      const fl = x.flash ? t - x.flash : 9; x.on.scale.setScalar(1 + 0.12 * Math.max(0, 1 - fl / 0.5));
+      const fl = x.flash ? t - x.flash : 9; x.on.scale.setScalar(1 + 0.06 * Math.sin(Math.min(1, fl / 0.45) * Math.PI));
       if (x.target === 1 && x.on.visible) x.on.position.z = x.slot.z + 0.01 + Math.sin(t * 1.6 + x.slot.x * 3) * 0.015;
     }
     for (let i = flights.length - 1; i >= 0; i--) {
@@ -219,7 +223,7 @@ export function buildRooms({ lab, mats, features, seats, mobile }) {
         if (!f.keep) { lab.remove(f.m); f.done?.(); }
       }
     }
-    if (asm.visible) { const k = Math.min(1, (t - asm.userData.t0) / 0.8); asmSlab.scale.set(k, k, 1); asmEdge.scale.set(k, k, 1); asmTitle.material.opacity = k; }
+    if (asm.visible) { const k = Math.min(1, (t - asm.userData.t0) / 0.8); const sx = asm.userData.sx || 1, sy = asm.userData.sy || 1; asmSlab.scale.set(k * sx, k * sy, 1); asmEdge.scale.set(k * sx, k * sy, 1); asmTitle.material.opacity = k; }
   }
   const picks = () => Object.values(tiles).map((x) => ({ obj: x.hit, id: x.f.id }));
   return { stations, tiles, set, assemble, hideAssembly, tick, picks, midOf };

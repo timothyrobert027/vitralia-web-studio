@@ -254,6 +254,7 @@ Object.assign(S, {
   fAdded: { it: 'Nel tuo sito', fr: 'Dans votre site', de: 'In Ihrer Website', es: 'En tu sitio' },
   fAdd: { it: 'Aggiungi', fr: 'Ajouter', de: 'Hinzufügen', es: 'Añadir' },
   fRemove: { it: 'Togli', fr: 'Retirer', de: 'Entfernen', es: 'Quitar' },
+  fBase: { it: 'Sempre incluso: è la base del sito', fr: 'Toujours inclus : c’est la base du site', de: 'Immer dabei: die Basis der Website', es: 'Siempre incluido: es la base del sitio' },
   siteCount: { it: 'Il tuo sito ha {n} pezzi', fr: 'Votre site a {n} éléments', de: 'Ihre Website hat {n} Elemente', es: 'Tu sitio tiene {n} piezas' },
   siteCount1: { it: 'Il tuo sito ha 1 pezzo', fr: 'Votre site a 1 élément', de: 'Ihre Website hat 1 Element', es: 'Tu sitio tiene 1 pieza' },
   roomStep: { it: 'Sala {i} di {n}', fr: 'Salle {i} sur {n}', de: 'Raum {i} von {n}', es: 'Sala {i} de {n}' },

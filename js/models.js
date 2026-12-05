@@ -41,19 +41,14 @@ export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, re
     // scrivania con monitor: il fronte del modello guarda +z come le postazioni; piano a 0,72 m
     // le texture generate di scrivania e sedia sono un mosaico di riflessi (sembrano cristallo): forma tenuta, materiali veri e opachi
     const dress = (g, mat) => g.scene.traverse((o) => { if (o.isMesh) { o.material = mat; o.geometry.computeVertexNormals(); } });
-    L.load('assets/models/desk2.glb', (g) => { const s = 0.92;
-      dress(g, new THREE.MeshStandardMaterial({ color: 0xdfe2e6, roughness: 0.5, metalness: 0.08, envMapIntensity: 0.8 })); // laminato chiaro satinato
-      instances(g, lab.lab, seats.map((st) => st.g.matrix.clone().multiply(TRS(0, 0.68 * s, 0.02, 0, s))), 0.9);
-      cropScreens((0.645 * 1.5) / 0.375);
-      for (const st of seats) { for (const m of st.parts.desk.concat(st.parts.monitor)) m.visible = false;
-        st.scr.position.set(0.115, 1.062, -0.085); st.scr.scale.set(1.5, 1.0, 1); if (st.ind) st.ind.position.set(0, 0.728, 0.385); } // lo schermo del sito si appoggia sul monitor del modello
-    }, undefined, () => {});
-    // sedia: lo schienale verso chi guarda (la persona siede rivolta al monitor)
-    L.load('assets/models/chair.glb', (g) => { const s = 0.56;
-      dress(g, new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.5 })); // rete e tessuto grafite
-      instances(g, lab.lab, seats.map((st, i) => st.g.matrix.clone().multiply(TRS(0, 0.95 * s, st.person ? 0.62 : 0.74, Math.PI + (st.person ? 0 : ((i * 37) % 9 - 4) * 0.06), s))), 1.0);
-      for (const im of lab.lab.children.slice(-1)) if (im.isInstancedMesh) { im.material.metalness = 0.25; im.material.roughness = 0.9; im.material.envMapIntensity = 0.45; } // rete e tessuto: niente riflessi a specchio
+    // sedia vera (Poly Haven, CC0): rete grafite e base cromata; lo schienale verso chi guarda, la persona siede rivolta al monitor
+    L.load('assets/models/modern_arm_chair_01.glb', (g) => {
+      instances(g, lab.lab, seats.map((st, i) => st.g.matrix.clone().multiply(TRS(0, 0, st.person ? 0.6 : 0.72, (st.person ? 0 : ((i * 37) % 9 - 4) * 0.06), 1))), 0.9);
       for (const st of seats) for (const m of st.parts.chair) m.visible = false;
+    }, undefined, () => {});
+    // una piantina vera su ogni scrivania, nell'angolo opposto alla lampada
+    L.load('assets/models/potted_plant_04.glb', (g) => {
+      instances(g, lab.lab, seats.map((st, i) => st.g.matrix.clone().multiply(TRS(-0.6, 0.768, -0.22, i * 1.3, 1.25))), 1.0);
     }, undefined, () => {});
     // piante vere al posto di quelle stilizzate, più qualcuna in più tra i reparti
     L.load('assets/models/plant.glb', (g) => { const s = 1.16, at = lab.plants.at.concat([[11.5, 11.5], [-11.5, 11.5], [12.8, -9.5], [-12.8, -9.5]]);
@@ -85,7 +80,7 @@ export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, re
       c.clearRect(0, 0, w, hh);
       const vs = 0.2, ox = w / 2 - 845 * vs, oy = 10; const vg = c.createLinearGradient(ox, 0, ox + 1690 * vs, 0); vg.addColorStop(0, PALETTE.blue); vg.addColorStop(0.5, PALETTE.azure); vg.addColorStop(1, PALETTE.teal);
       c.fillStyle = vg; c.beginPath(); [[65, 278], [497, 278], [845, 1180], [1193, 278], [1625, 278], [1029, 1822], [662, 1822]].forEach(([x, y], i) => (i ? c.lineTo(ox + x * vs, oy + y * vs) : c.moveTo(ox + x * vs, oy + y * vs))); c.closePath(); c.fill();
-      c.save(); c.translate(w / 2, 720); c.rotate(-Math.PI / 2); c.font = '600 54px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif'; try { c.letterSpacing = '10px'; } catch (e) { /* non supportato: resta la spaziatura normale */ } c.fillStyle = '#16203b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DEPLOY WEBSITES', 0, 0); c.restore();
+      c.save(); c.translate(w / 2, 720); c.rotate(-Math.PI / 2); c.font = '600 54px Inter, -apple-system, system-ui, sans-serif'; try { c.letterSpacing = '10px'; } catch (e) { /* non supportato: resta la spaziatura normale */ } c.fillStyle = '#16203b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DEPLOY WEBSITES', 0, 0); c.restore();
     });
     const arc = 0.95, dm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.35, metalness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const a of [-0.58, -0.58 + Math.PI]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(rHull * 1.03, rHull * 1.03, rHull * arc * 2, 24, 1, true, a - arc / 2, arc), dm); d.position.y = 0.42 + 9.9 * 0.5; d.renderOrder = 1; rk.rocket.add(d); }
@@ -102,11 +97,12 @@ export function loadModels({ rk, lounge, canvasTex, base, R_LAB, mobile, lab, re
     m.scale.setScalar(s); m.rotation.y = Math.PI / 2;
     const holder = new THREE.Group(); holder.add(m); base.add(holder); animateShip(m);
   }, undefined, () => {});
-  // --- salotto della sala Su misura ---
-  if (lounge) L.load('assets/models/sofa.glb', (g) => {
-    const m = g.scene; prep(m);
-    const box = new THREE.Box3().setFromObject(m), s = 4.9 / (box.max.x - box.min.x);
-    m.scale.setScalar(s); m.position.copy(lounge.c).setY(lounge.c.y - box.min.y * s); m.rotation.y = lounge.yaw;
-    lounge.sofa.visible = lounge.table.visible = false; lounge.parent.add(m);
-  }, undefined, () => {});
+  // salotto della sala Su misura: divano, due poltrone e tavolino veri (Poly Haven, CC0), rivolti al grande schermo
+  if (lounge) {
+    const dir = new THREE.Vector3(Math.sin(lounge.yaw), 0, Math.cos(lounge.yaw)), side = new THREE.Vector3(dir.z, 0, -dir.x), c = lounge.c;
+    const put = (url, p, yaw, s = 1) => L.load(url, (g) => { const m = g.scene; prep(m, 1.0); m.traverse((o) => o.isMesh && naturalize(o.material)); m.scale.setScalar(s); m.position.copy(p); m.rotation.y = yaw; lounge.parent.add(m); lounge.sofa.visible = lounge.table.visible = false; }, undefined, () => {});
+    put('assets/models/sofa_03.glb', c.clone().addScaledVector(dir, -1.35), lounge.yaw, 1.05);
+    put('assets/models/modern_coffee_table_01.glb', c.clone(), lounge.yaw + Math.PI / 2, 1.1);
+    for (const sg of [-1, 1]) { const p = c.clone().addScaledVector(side, sg * 1.75).addScaledVector(dir, 0.15); put('assets/models/mid_century_lounge_chair.glb', p, Math.atan2(c.x - p.x, c.z - p.z) - sg * 0.35); }
+  }
 }
